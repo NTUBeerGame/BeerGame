@@ -6,8 +6,8 @@ import ClassAdminPanel from './ClassAdminPanel.jsx';
 
 export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
   const { model, error, loading, busy, start, pause, resolve, nextWeek, end, deleteClass, downloadCsv } = useProfessor(teacherToken);
-  const [selectedGroupId, setSelectedGroupId] = useState(null);
-  const [notReady, setNotReady] = useState(null); // 結算時還有人沒送出的組
+  const [selectedView, setSelectedView] = useState('overview'); // 'overview' | group.id
+  const [notReady, setNotReady] = useState(null);
   const [message, setMessage] = useState('');
   const [showToken, setShowToken] = useState(Boolean(justCreated));
 
@@ -28,7 +28,7 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
     try {
       return await fn();
     } catch (e) {
-      setMessage(`❌ ${e.message}`);
+      setMessage(e.message);
       return null;
     }
   };
@@ -37,21 +37,59 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
     const r = await act(() => resolve(force ? { force: true } : undefined));
     if (!r) return;
     setNotReady(r.notReady?.length ? r.notReady : null);
-    if (r.resolved.length) setMessage(`📢 已結算第 ${r.resolved.join('、')} 組，學生端已跳轉至結果報告頁`);
+    if (r.resolved.length) setMessage(`已結算第 ${r.resolved.join('、')} 組，學生端已跳轉至結果報告頁`);
   };
 
   const handleNextWeek = async () => {
     setNotReady(null);
     const r = await act(() => nextWeek());
-    if (r) setMessage(`📢 已開啟第 ${model.currentWeek + 1} 期，學生端已切回決策輸入頁`);
+    if (r) setMessage(`已開啟第 ${model.currentWeek + 1} 期，學生端已切回決策輸入頁`);
   };
 
   const { status, globalPhase, currentWeek } = model;
-  const playingGroups = model.groups.filter((g) => g.status === 'playing');
-  const readyCount = playingGroups.filter((g) => g.phase === 'decision' && g.allSubmitted).length;
-  const decidingCount = playingGroups.filter((g) => g.phase === 'decision').length;
 
-  const group = model.groups.find((g) => g.id === selectedGroupId) ?? model.groups[0];
+  // 計算全班總覽數據與排名（累計總失分越少排名越前面）
+  const overviewRows = model.groups.map((g) => {
+    const roundTotalPenalty = g.roleStatuses.reduce(
+      (sum, item) => sum + (item.invPenalty ?? 0) + (item.delayPenalty ?? 0),
+      0
+    );
+    const cumInvPenalty = g.roleStatuses.reduce(
+      (sum, item) => sum + (item.cumulativeInvPenalty ?? item.totalInvPenalty ?? item.invPenalty ?? 0),
+      0
+    );
+    const cumDelayPenalty = g.roleStatuses.reduce(
+      (sum, item) => sum + (item.cumulativeDelayPenalty ?? item.totalDelayPenalty ?? item.delayPenalty ?? 0),
+      0
+    );
+    const isAllSubmitted =
+      g.allSubmitted ??
+      g.roleStatuses.every((item) => item.isAuto || item.submitted);
+
+    return {
+      id: g.id,
+      label: g.label,
+      status: g.status,
+      phase: g.phase,
+      isAllSubmitted,
+      roundTotalPenalty,
+      cumInvPenalty,
+      cumDelayPenalty,
+      groupPenalty: g.groupPenalty ?? 0,
+    };
+  });
+
+  // 依累計總失分由低到高計算名次
+  const sortedScores = [...overviewRows]
+    .map((r) => r.groupPenalty)
+    .sort((a, b) => a - b);
+
+  const overviewWithRank = overviewRows.map((row) => ({
+    ...row,
+    rank: sortedScores.indexOf(row.groupPenalty) + 1,
+  }));
+
+  const selectedGroup = model.groups.find((g) => g.id === selectedView) ?? model.groups[0];
 
   let badge;
   if (status === 'waiting') badge = <span className="status-badge bg-amber">等待開始</span>;
@@ -60,12 +98,18 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
   else if (globalPhase === 'decision') badge = <span className="status-badge bg-amber">階段 1：學生決策輸入中</span>;
   else badge = <span className="status-badge bg-green">階段 2：學生檢視結果報告</span>;
 
+  // 去除角色名稱裡的英文括號（例如 "零售商 (Retailer)" -> "零售商"）
+  const cleanRoleName = (name) => String(name || '').replace(/\s*\([^)]*\)\s*/g, '').trim();
+
   return (
     <div className="prof-container">
       <header className="prof-header">
         <div>
-          <h2>🎓 {model.className} - 教授主控儀表板</h2>
-          <p>掌控全班進程、監控全員提交狀態與供應鏈失分數據</p>
+          <h2 className="prof-brand-title">
+            🎓 <span className="brand-art-font">Beer Game</span>
+            <span className="teacher-role-tag">（教師端）</span>
+          </h2>
+          <p className="header-join-code">學生班級代碼：<strong>{model.joinCode}</strong></p>
         </div>
         <div className="prof-header-actions">
           <button className="exit-btn" onClick={() => setShowToken((v) => !v)}>
@@ -77,9 +121,9 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
 
       {showToken && (
         <div className="info-banner">
-          {justCreated && <strong>✅ 班級建立成功！</strong>}
+          {justCreated && <strong>班級建立成功！</strong>}
           <div>
-            🔑 教師代碼（之後在其他裝置進入主控台要用，<strong>請複製存好、不要給學生</strong>）：
+            教師代碼（之後在其他裝置進入主控台要用，<strong>請複製存好、不要給學生</strong>）：
           </div>
           <code className="token-code">{teacherToken}</code>
         </div>
@@ -87,9 +131,6 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
 
       <div className="prof-control-banner">
         <div className="banner-info">
-          <div className="join-code-line">
-            學生班級代碼：<strong className="join-code">{model.joinCode}</strong>
-          </div>
           <div className="phase-pill">
             目前進程：
             <strong>
@@ -98,32 +139,27 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
             </strong>
             {badge}
           </div>
-          {status === 'playing' && globalPhase === 'decision' && (
-            <div className="submission-progress">
-              全班提交進度：<strong>{readyCount} / {decidingCount} 組全員就緒</strong>
-            </div>
-          )}
         </div>
 
         <div className="banner-action">
           {status === 'waiting' && (
             <button className="btn-primary prof-big-btn" disabled={busy} onClick={() => act(() => start())}>
-              🚀 開始遊戲
+              開始遊戲
             </button>
           )}
           {status === 'paused' && (
             <button className="btn-primary prof-big-btn" disabled={busy} onClick={() => act(() => start())}>
-              ▶ 繼續遊戲
+              繼續遊戲
             </button>
           )}
           {status === 'playing' && globalPhase === 'decision' && (
             <button className="btn-primary prof-big-btn" disabled={busy} onClick={() => handleResolve(false)}>
-              {model.allGroupsSubmitted ? '⚡ 結算本期 ➜ 令學生跳轉結果頁' : `⚡ 結算本期（${readyCount}/${decidingCount} 組就緒）`}
+              結算本期
             </button>
           )}
           {status === 'playing' && globalPhase === 'result' && (
             <button className="btn-primary prof-big-btn" disabled={busy} onClick={handleNextWeek}>
-              🚀 開啟第 {currentWeek + 1} 期 ➜ 令學生進入輸入頁
+              開啟第 {currentWeek + 1} 期
             </button>
           )}
           <div className="secondary-actions">
@@ -143,7 +179,7 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
             以下組別還有人沒送出，這次沒有結算：
             {notReady.map((g) => (
               <div key={g.groupNo}>
-                ・第 {g.groupNo} 組：{g.waitingFor.map((r) => ROLE_INFO[r].name).join('、')}
+                ・第 {g.groupNo} 組：{g.waitingFor.map((r) => cleanRoleName(ROLE_INFO[r].name)).join('、')}
               </div>
             ))}
           </div>
@@ -153,74 +189,125 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
         </div>
       )}
 
+      {/* 組別情況下拉選單（固定最上方為全班情況總覽） */}
       <div className="prof-filter-row">
-        <div className="group-tabs">
-          <label>監控組別：</label>
-          {model.groups.map((g) => (
-            <button
-              key={g.id}
-              className={`tab-btn ${g.id === group.id ? 'active' : ''}`}
-              onClick={() => setSelectedGroupId(g.id)}
-            >
-              {g.label}
-              {g.status === 'playing' && g.phase === 'decision' && (g.allSubmitted ? ' ✓' : ` ${g.submittedCount}/${g.humanCount}`)}
-            </button>
-          ))}
-        </div>
-        <div className="group-total-badge">
-          {group.label} 累計失分：<strong className="text-red">{group.groupPenalty} 分</strong>
+        <div className="group-select-bar">
+          <label htmlFor="prof-group-select">組別情況：</label>
+          <select
+            id="prof-group-select"
+            value={selectedView}
+            onChange={(e) => setSelectedView(e.target.value)}
+          >
+            <option value="overview">全班情況總覽</option>
+            {model.groups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.label}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
-      <div className="prof-card">
-        <h3>📋 {group.label}（小組代碼 {group.code}）供應鏈四節點即時數據</h3>
-        <div className="table-responsive">
-          <table className="prof-table">
-            <thead>
-              <tr>
-                <th>角色節點</th>
-                <th>學生暱稱</th>
-                <th>本期提交狀態</th>
-                {model.manualShipping && <th>本期出貨</th>}
-                <th>本期發出訂單</th>
-                <th>目前存貨總量</th>
-                <th>未按時抵達欠貨</th>
-                <th>存貨失分 (每箱-{model.holdingCost})</th>
-                <th>延誤失分 (每箱-{model.backlogCost})</th>
-                <th>該節點累計失分</th>
-              </tr>
-            </thead>
-            <tbody>
-              {group.roleStatuses.map((item) => (
-                <tr key={item.roleId}>
-                  <td><strong>{item.roleName}</strong></td>
-                  <td>{item.student}</td>
-                  <td>
-                    {group.status !== 'playing' || group.phase !== 'decision' ? (
-                      '-'
-                    ) : item.isAuto ? (
-                      <span className="status-tag tag-ready">🤖 電腦代理</span>
-                    ) : item.submitted ? (
-                      <span className="status-tag tag-ready">✓ 已送出</span>
-                    ) : (
-                      <span className="status-tag tag-waiting">⏳ 思考中...</span>
-                    )}
-                  </td>
-                  {model.manualShipping && (
-                    <td className="text-green">{item.shipPlaced !== null ? `${item.shipPlaced} 箱` : '-'}</td>
-                  )}
-                  <td className="highlight-cell">{item.orderPlaced !== null ? `${item.orderPlaced} 箱` : '-'}</td>
-                  <td className="text-green"><strong>{item.inventory} 箱</strong></td>
-                  <td className={item.backlog > 0 ? 'text-red' : ''}>{item.backlog} 箱</td>
-                  <td className="text-amber">{item.invPenalty} 分</td>
-                  <td className="text-red">{item.delayPenalty} 分</td>
-                  <td className="text-total"><strong>{item.myPenalty} 分</strong></td>
+      {/* 視圖 A：全班情況總覽 */}
+      {selectedView === 'overview' ? (
+        <div className="prof-card">
+          <h3>全班情況總覽</h3>
+          <div className="table-responsive">
+            <table className="prof-table">
+              <thead>
+                <tr>
+                  <th>組別</th>
+                  <th>提交狀態</th>
+                  <th>排名</th>
+                  <th>本期失分</th>
+                  <th>累計存貨失分</th>
+                  <th>累計欠貨失分</th>
+                  <th>累計總失分</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {overviewWithRank.map((row) => (
+                  <tr key={row.id}>
+                    <td><strong>{row.label}</strong></td>
+                    <td>
+                      {row.status !== 'playing' || row.phase !== 'decision' ? (
+                        <span className="text-muted-cell">-</span>
+                      ) : row.isAllSubmitted ? (
+                        <span className="status-submitted-white">
+                          已提交 <span className="green-check">✓</span>
+                        </span>
+                      ) : (
+                        <span className="status-unsubmitted-amber">尚未提交</span>
+                      )}
+                    </td>
+                    <td><strong>第 {row.rank} 名</strong></td>
+                    <td>{row.roundTotalPenalty} 分</td>
+                    <td>{row.cumInvPenalty} 分</td>
+                    <td>{row.cumDelayPenalty} 分</td>
+                    <td className="text-total"><strong>{row.groupPenalty} 分</strong></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      ) : (
+        /* 視圖 B：單一組別詳細數據 */
+        <div className="prof-card">
+          <h3>{selectedGroup.label}（小組代碼 {selectedGroup.code}）</h3>
+          <div className="table-responsive">
+            <table className="prof-table">
+              <thead>
+                <tr>
+                  <th>角色</th>
+                  <th>提交狀態</th>
+                  <th>目前存貨總量</th>
+                  {model.manualShipping && <th>本期出貨</th>}
+                  <th>本期訂單</th>
+                  <th>本期存貨失分</th>
+                  <th>本期欠貨失分</th>
+                  <th>本期總失分</th>
+                  <th>累計總失分</th>
+                </tr>
+              </thead>
+              <tbody>
+                {selectedGroup.roleStatuses.map((item) => {
+                  const roundNodePenalty = (item.invPenalty ?? 0) + (item.delayPenalty ?? 0);
+                  return (
+                    <tr key={item.roleId}>
+                      <td><strong>{cleanRoleName(item.roleName)}</strong></td>
+                      <td>
+                        {selectedGroup.status !== 'playing' || selectedGroup.phase !== 'decision' ? (
+                          '-'
+                        ) : item.isAuto ? (
+                          <span className="status-submitted-white">
+                            電腦代理 <span className="green-check">✓</span>
+                          </span>
+                        ) : item.submitted ? (
+                          <span className="status-submitted-white">
+                            已提交 <span className="green-check">✓</span>
+                          </span>
+                        ) : (
+                          <span className="status-unsubmitted-amber">尚未提交</span>
+                        )}
+                      </td>
+                      <td><strong>{item.inventory} 箱</strong></td>
+                      {model.manualShipping && (
+                        <td>{item.shipPlaced !== null ? `${item.shipPlaced} 箱` : '-'}</td>
+                      )}
+                      <td>{item.orderPlaced !== null ? `${item.orderPlaced} 箱` : '-'}</td>
+                      <td>{item.invPenalty} 分</td>
+                      <td>{item.delayPenalty} 分</td>
+                      <td><strong>{roundNodePenalty} 分</strong></td>
+                      <td className="text-total"><strong>{item.myPenalty} 分</strong></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       <ClassAdminPanel
         joinCode={model.joinCode}
@@ -230,7 +317,7 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
         onDownloadCsv={() => act(() => downloadCsv())}
         onDelete={async (code) => {
           await deleteClass(code);
-          onLogout(); // 刪除後教師代碼失效，回到登入頁
+          onLogout();
         }}
       />
     </div>

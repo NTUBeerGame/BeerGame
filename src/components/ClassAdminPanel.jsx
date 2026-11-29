@@ -35,7 +35,19 @@ export default function ClassAdminPanel({ joinCode, status, busy, onEnd, onDownl
 
   return (
     <section className="admin-panel">
-      <h3 style={{ color: '#e2e8f0' }}>班級管理</h3>
+      {/* 班級管理標題所在區塊改為深色橫幅底色與冷藍字樣 */}
+      <div
+        style={{
+          background: '#0b1120',
+          borderLeft: '4px solid #60a5fa',
+          padding: '0.65rem 1rem',
+          borderRadius: '6px',
+          marginBottom: '1.25rem',
+        }}
+      >
+        <h3 style={{ color: '#93c5fd', margin: 0, fontSize: '1.05rem' }}>班級管理</h3>
+      </div>
+
       {error && <div className="error-banner">{error}</div>}
 
       <div className="admin-row">

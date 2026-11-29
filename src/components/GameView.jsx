@@ -38,9 +38,9 @@ export default function GameView({ token, onExitGame, onSeatLost }) {
       </header>
 
       {/* 遊戲狀態提示 */}
-      {status === 'waiting' && <div className="info-banner">等待老師開始遊戲…（開始後畫面會自動切換）</div>}
+      {status === 'waiting' && <div className="info-banner">等待老師開始遊戲…</div>}
       {status === 'paused' && <div className="info-banner">老師已暫停遊戲，請稍候</div>}
-      {finished && <div className="info-banner success">遊戲結束！感謝參與，請等待老師帶領討論。</div>}
+      {finished && <div className="info-banner success">遊戲結束！感謝參與。</div>}
       {error && error.code !== 'UNAUTHORIZED' && <div className="error-banner">連線問題：{error.message}（會自動重試）</div>}
 
       {/* ==================== Phase 1: 決策輸入頁面 ==================== */}
@@ -77,7 +77,7 @@ export default function GameView({ token, onExitGame, onSeatLost }) {
       {/* ==================== Phase 2: 本期結算結果頁面 ==================== */}
       {(phase === 'result' || finished) && lastSummary && (
         <div className="phase-section">
-          {!finished && <div className="waiting-inline-prompt">請等待老師檢視全班進度並開啟下一期...</div>}
+          {!finished && <div className="waiting-inline-prompt">請檢視失分情況並等待老師開啟下一周期</div>}
 
           <div className="result-split-layout">
             {/* 左半部分：失分情況 */}

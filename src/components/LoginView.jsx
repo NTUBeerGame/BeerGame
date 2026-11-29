@@ -41,8 +41,8 @@ export default function LoginView({ onStudentLogin, onTeacherLogin }) {
     e.preventDefault();
     const name = nickname.trim();
     const code = joinCode.trim().toUpperCase();
-    if (!name) return setErrorMsg('請輸入你的暱稱或學號！');
-    if (!code) return setErrorMsg('請輸入老師給的班級代碼！');
+    if (!name) return setErrorMsg('請輸入你的暱稱或學號');
+    if (!code) return setErrorMsg('請輸入老師給的班級代碼');
     run(async () => {
       await api.getLobby(code); // 先確認班級存在，代碼錯了在這裡就提示
       onStudentLogin({ nickname: name, joinCode: code });
@@ -51,7 +51,7 @@ export default function LoginView({ onStudentLogin, onTeacherLogin }) {
 
   const handleCreate = (e) => {
     e.preventDefault();
-    if (!className.trim()) return setErrorMsg('請輸入班級名稱！');
+    if (!className.trim()) return setErrorMsg('請輸入班級名稱');
     run(async () => {
       const created = await api.createClass({
         name: className.trim(),
@@ -66,7 +66,7 @@ export default function LoginView({ onStudentLogin, onTeacherLogin }) {
   const handleResume = (e) => {
     e.preventDefault();
     const token = teacherToken.trim();
-    if (!token) return setErrorMsg('請貼上開班時拿到的教師代碼！');
+    if (!token) return setErrorMsg('請貼上開班時拿到的教師代碼');
     run(async () => {
       await api.getDashboard(token); // 確認代碼有效
       onTeacherLogin({ teacherToken: token });
@@ -89,9 +89,8 @@ export default function LoginView({ onStudentLogin, onTeacherLogin }) {
                 : undefined
             }
           >
-            {mode === 'student' ? 'Beer Game' : '教師專區'}
+            {mode === 'student' ? 'Beer Game' : '教師區域'}
           </h2>
-          {mode !== 'student' && <p>開設班級、掌控全班遊戲進程</p>}
         </div>
 
         {mode !== 'student' && (
@@ -100,7 +99,7 @@ export default function LoginView({ onStudentLogin, onTeacherLogin }) {
               開新班級
             </button>
             <button type="button" className={mode === 'resume' ? 'active' : ''} onClick={() => switchMode('resume')}>
-              回到我的班級
+              進入已有班級
             </button>
           </div>
         )}
@@ -148,11 +147,11 @@ export default function LoginView({ onStudentLogin, onTeacherLogin }) {
               <input id="groups" type="number" min="1" max="30" value={groups} onChange={(e) => setGroups(e.target.value)} />
             </div>
             <div className="form-item">
-              <label htmlFor="totalWeeks" style={{ textAlign: 'left' }}>總期數（學生看不到）</label>
+              <label htmlFor="totalWeeks" style={{ textAlign: 'left' }}>總期數</label>
               <input id="totalWeeks" type="number" min="1" max="100" value={totalWeeks} onChange={(e) => setTotalWeeks(e.target.value)} />
             </div>
             <div className="form-item">
-              <label htmlFor="secret" style={{ textAlign: 'left' }}>開班密碼（沒有設定就留空）</label>
+              <label htmlFor="secret" style={{ textAlign: 'left' }}>開班密碼（非必要）</label>
               <input id="secret" type="password" value={secret} onChange={(e) => setSecret(e.target.value)} />
             </div>
             <button type="submit" className="btn-primary login-btn" disabled={busy}>
@@ -165,7 +164,7 @@ export default function LoginView({ onStudentLogin, onTeacherLogin }) {
           <form onSubmit={handleResume} className="login-form">
             <div className="form-item">
               <label htmlFor="teacherToken" style={{ textAlign: 'left' }}>教師代碼</label>
-              <input id="teacherToken" type="text" placeholder="開班時拿到的一長串代碼"
+              <input id="teacherToken" type="text" 
                 value={teacherToken} onChange={(e) => setTeacherToken(e.target.value)} />
             </div>
             <button type="submit" className="btn-primary login-btn" disabled={busy}>

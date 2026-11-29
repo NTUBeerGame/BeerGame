@@ -11,17 +11,46 @@
   border-bottom: 1px solid var(--border);
   padding-bottom: 1rem;
   margin-bottom: 1.5rem;
+  gap: 1rem;
 }
 
-.prof-header h2 {
+.prof-brand-title {
   color: var(--primary);
-  font-size: 1.8rem;
-  margin-bottom: 0.25rem;
+  font-size: 1.85rem;
+  margin-bottom: 0.35rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
 }
 
-.prof-header p {
+/* 與學生端一致的 Beer Game 藝術字體 */
+.brand-art-font {
+  font-family: 'Georgia', 'Times New Roman', serif;
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.teacher-role-tag {
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.header-join-code {
   color: var(--text-muted);
-  font-size: 0.9rem;
+  font-size: 0.95rem;
+}
+
+.header-join-code strong {
+  color: var(--text);
+  letter-spacing: 0.12em;
+}
+
+.prof-header-actions {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
 }
 
 .prof-control-banner {
@@ -37,6 +66,11 @@
 }
 
 @media (max-width: 800px) {
+  .prof-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
   .prof-control-banner {
     flex-direction: column;
     align-items: stretch;
@@ -44,11 +78,17 @@
 }
 
 .phase-pill {
-  font-size: 1.1rem;
+  font-size: 1.15rem;
   display: flex;
   align-items: center;
-  gap: 1rem;
-  margin-bottom: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+}
+
+.weeks-total {
+  font-weight: 400;
+  color: var(--text-muted);
+  font-size: 0.95rem;
 }
 
 .status-badge {
@@ -62,72 +102,64 @@
 .bg-amber { background: var(--primary); }
 .bg-green { background: #10b981; color: #fff; }
 
-.submission-progress {
-  font-size: 0.9rem;
-  color: var(--text-muted);
+.banner-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.65rem;
 }
 
-.submission-progress strong {
-  color: var(--text);
+@media (max-width: 800px) {
+  .banner-action {
+    align-items: stretch;
+  }
+}
+
+.secondary-actions {
+  display: flex;
+  gap: 1rem;
+  justify-content: flex-end;
 }
 
 .quick-test-btn {
   background: transparent;
   border: none;
   color: #60a5fa;
-  font-size: 0.8rem;
-  margin-left: 0.5rem;
+  font-size: 0.85rem;
   cursor: pointer;
   text-decoration: underline;
+  padding: 0;
 }
 
 .prof-big-btn {
-  padding: 1rem 2rem;
-  font-size: 1.1rem;
+  padding: 0.9rem 2rem;
+  font-size: 1.05rem;
   white-space: nowrap;
 }
 
+/* 組別情況下拉選單列 */
 .prof-filter-row {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 1rem;
+  margin-bottom: 1.25rem;
 }
 
-.group-tabs {
+.group-select-bar {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.75rem;
 }
 
-.group-tabs label {
-  font-size: 0.9rem;
-  color: var(--text-muted);
+.group-select-bar label {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
 }
 
-.tab-btn {
-  background: #0b1120;
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-  border-radius: 6px;
-  padding: 0.4rem 0.8rem;
+.group-select-bar select {
+  min-width: 200px;
   cursor: pointer;
-  font-size: 0.85rem;
-}
-
-.tab-btn.active {
-  border-color: var(--primary);
-  color: var(--primary);
-  background: rgba(245, 158, 11, 0.1);
-  font-weight: 700;
-}
-
-.group-total-badge {
-  background: #0b1120;
-  border: 1px solid var(--border);
-  padding: 0.5rem 1rem;
-  border-radius: 8px;
-  font-size: 0.95rem;
 }
 
 .prof-card {
@@ -135,6 +167,7 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 1.5rem;
+  margin-bottom: 2rem;
 }
 
 .prof-card h3 {
@@ -142,11 +175,17 @@
   font-size: 1.1rem;
 }
 
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+}
+
 .prof-table {
   width: 100%;
   border-collapse: collapse;
   text-align: center;
   font-size: 0.9rem;
+  white-space: nowrap;
 }
 
 .prof-table th, .prof-table td {
@@ -160,22 +199,25 @@
   font-weight: 600;
 }
 
-.status-tag {
-  display: inline-block;
-  font-size: 0.75rem;
-  padding: 0.2rem 0.5rem;
-  border-radius: 4px;
+/* 提交狀態顏色：白字 + 綠色勾 / 橘黃字尚未提交 */
+.status-submitted-white {
+  color: #ffffff;
   font-weight: 600;
 }
 
-.tag-ready {
-  background: rgba(16, 185, 129, 0.15);
+.green-check {
   color: #10b981;
+  font-weight: 800;
+  margin-left: 0.2rem;
 }
 
-.tag-waiting {
-  background: rgba(245, 158, 11, 0.15);
+.status-unsubmitted-amber {
   color: #f59e0b;
+  font-weight: 600;
+}
+
+.text-muted-cell {
+  color: var(--text-muted);
 }
 
 .text-total {

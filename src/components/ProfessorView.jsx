@@ -48,7 +48,7 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
 
   const { status, globalPhase, currentWeek } = model;
 
-  // 計算全班總覽數據與排名（累計總失分越少排名越前面）
+  // 計算全班總覽數據
   const overviewRows = model.groups.map((g) => {
     const roundTotalPenalty = g.roleStatuses.reduce(
       (sum, item) => sum + (item.invPenalty ?? 0) + (item.delayPenalty ?? 0),
@@ -75,28 +75,40 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
       roundTotalPenalty,
       cumInvPenalty,
       cumDelayPenalty,
-      groupPenalty: g.groupPenalty ?? 0,
+      groupPenalty: Number(g.groupPenalty ?? 0),
     };
   });
 
-  // 依累計總失分由低到高計算名次
-  const sortedScores = [...overviewRows]
+  // 失分越少排名越靠前（由小到大升冪排列，同分並列）
+  const ascendingScores = [...overviewRows]
     .map((r) => r.groupPenalty)
     .sort((a, b) => a - b);
 
   const overviewWithRank = overviewRows.map((row) => ({
     ...row,
-    rank: sortedScores.indexOf(row.groupPenalty) + 1,
+    rank: ascendingScores.indexOf(row.groupPenalty) + 1,
   }));
+
+  // 判斷全班是否皆已提交決策
+  const playingGroups = overviewRows.filter((g) => g.status === 'playing');
+  const everyoneSubmitted =
+    model.allGroupsSubmitted ||
+    (playingGroups.length > 0 && playingGroups.every((g) => g.isAllSubmitted));
 
   const selectedGroup = model.groups.find((g) => g.id === selectedView) ?? model.groups[0];
 
   let badge;
-  if (status === 'waiting') badge = <span className="status-badge bg-amber">等待開始</span>;
-  else if (status === 'paused') badge = <span className="status-badge bg-amber">已暫停</span>;
-  else if (status === 'finished') badge = <span className="status-badge bg-green">遊戲結束</span>;
-  else if (globalPhase === 'decision') badge = <span className="status-badge bg-amber">階段 1：學生決策輸入中</span>;
-  else badge = <span className="status-badge bg-green">階段 2：學生檢視結果報告</span>;
+  if (status === 'waiting') {
+    badge = <span className="status-badge bg-amber">等待開始</span>;
+  } else if (status === 'paused') {
+    badge = <span className="status-badge bg-amber">已暫停</span>;
+  } else if (status === 'finished') {
+    badge = <span className="status-badge bg-green">遊戲結束</span>;
+  } else if (everyoneSubmitted) {
+    badge = <span className="status-badge bg-green">全部組別均已提交決策</span>;
+  } else {
+    badge = <span className="status-badge bg-amber">尚有組別尚未提交決策</span>;
+  }
 
   // 去除角色名稱裡的英文括號（例如 "零售商 (Retailer)" -> "零售商"）
   const cleanRoleName = (name) => String(name || '').replace(/\s*\([^)]*\)\s*/g, '').trim();

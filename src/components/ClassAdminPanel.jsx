@@ -35,43 +35,40 @@ export default function ClassAdminPanel({ joinCode, status, busy, onEnd, onDownl
 
   return (
     <section className="admin-panel">
-      <h3>⚙️ 班級管理</h3>
+      <h3 style={{ color: '#e2e8f0' }}>班級管理</h3>
       {error && <div className="error-banner">{error}</div>}
 
       <div className="admin-row">
-        <div>
-          <strong>結束遊戲</strong>
-          <p>全班立刻結束，學生不能再送出決策。資料都會保留，仍可下載 CSV。</p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+          {finished ? (
+            <span className="admin-done">遊戲已結束</span>
+          ) : confirmEnd ? (
+            <div className="admin-actions">
+              <button className="admin-btn" onClick={() => setConfirmEnd(false)} disabled={busy}>取消</button>
+              <button className="admin-btn warn" onClick={handleEnd} disabled={busy}>確定結束</button>
+            </div>
+          ) : (
+            <button className="admin-btn warn" onClick={() => setConfirmEnd(true)} disabled={busy}>結束遊戲</button>
+          )}
+          <p style={{ margin: 0 }}>全班立刻結束，學生不能再送出決策。資料都會保留，仍可下載 CSV。</p>
         </div>
-        {finished ? (
-          <span className="admin-done">✓ 遊戲已結束</span>
-        ) : confirmEnd ? (
-          <div className="admin-actions">
-            <button className="admin-btn" onClick={() => setConfirmEnd(false)} disabled={busy}>取消</button>
-            <button className="admin-btn warn" onClick={handleEnd} disabled={busy}>確定結束</button>
-          </div>
-        ) : (
-          <button className="admin-btn warn" onClick={() => setConfirmEnd(true)} disabled={busy}>結束遊戲</button>
-        )}
       </div>
 
       <div className="admin-row danger">
         <div>
-          <strong>刪除班級所有資料</strong>
-          <p>
-            永久刪除所有組別、學生座位與每一期的紀錄，<b>無法復原</b>，教師代碼也會失效。
-            如果需要研究資料，請先
-            <button className="admin-link" onClick={onDownloadCsv}>下載 CSV</button>。
-          </p>
-          <label htmlFor="confirm-delete">輸入班級代碼 <code>{joinCode}</code> 確認刪除：</label>
-          <input
-            id="confirm-delete"
-            type="text"
-            value={typed}
-            onChange={(e) => setTyped(e.target.value.toUpperCase())}
-            placeholder={joinCode}
-            autoComplete="off"
-          />
+          <strong style={{ display: 'block', marginBottom: '0.65rem' }}>永久刪除班級以及所有資料</strong>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+            <label htmlFor="confirm-delete">輸入班級代碼 <code>{joinCode}</code> 確認刪除：</label>
+            <input
+              id="confirm-delete"
+              type="text"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value.toUpperCase())}
+              placeholder={joinCode}
+              autoComplete="off"
+            />
+            <span style={{ fontSize: '0.85rem', color: '#f59e0b' }}>刪除前請記得下載 CSV</span>
+          </div>
         </div>
         <button className="admin-btn danger" onClick={handleDelete} disabled={!canDelete}>
           {deleting ? '刪除中…' : '永久刪除'}

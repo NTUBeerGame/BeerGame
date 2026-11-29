@@ -141,6 +141,7 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
         </div>
       )}
 
+      {/* 無外框，下方以分隔線區隔 */}
       <div className="prof-control-banner">
         <div className="banner-info">
           <div className="phase-pill">
@@ -196,7 +197,7 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
             ))}
           </div>
           <button className="btn-primary" disabled={busy} onClick={() => handleResolve(true)}>
-            強制結算（沒送出的由電腦代為決策）
+            強制結算（未送出者預設出貨與訂貨皆為 0）
           </button>
         </div>
       )}
@@ -293,7 +294,7 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
                           '-'
                         ) : item.isAuto ? (
                           <span className="status-submitted-white">
-                            電腦代理 <span className="green-check">✓</span>
+                            已自動帶入 <span className="green-check">✓</span>
                           </span>
                         ) : item.submitted ? (
                           <span className="status-submitted-white">

@@ -53,15 +53,17 @@
   align-items: center;
 }
 
+/* 移除外框與底色，僅保留下方分隔線 */
 .prof-control-banner {
-  background: var(--card-bg);
-  border: 2px solid var(--border);
-  border-radius: 12px;
-  padding: 1.5rem;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  padding: 0.5rem 0 1.75rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 2rem;
+  margin-bottom: 1.75rem;
   gap: 1.5rem;
 }
 

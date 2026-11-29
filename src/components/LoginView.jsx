@@ -89,7 +89,6 @@ export default function LoginView({ onStudentLogin, onTeacherLogin }) {
                 : undefined
             }
           >
-            {mode === 'student' ? 'Beer Game' : '教師區域'}
           </h2>
         </div>
 

@@ -25,6 +25,8 @@ export default function GameView({ token, onExitGame, onSeatLost }) {
 
   const { roleInfo, status, phase, currentWeek, lastSummary, history } = model;
   const finished = status === 'finished';
+  // 確保週期由第 1 期在最左邊，依序往右排列（1, 2, 3, 4...）
+  const sortedHistory = [...history].sort((a, b) => a.week - b.week);
 
   return (
     <div className="game-container">
@@ -38,9 +40,9 @@ export default function GameView({ token, onExitGame, onSeatLost }) {
       </header>
 
       {/* 遊戲狀態提示 */}
-      {status === 'waiting' && <div className="info-banner">等待老師開始遊戲…</div>}
+      {status === 'waiting' && <div className="info-banner">等待老師開始遊戲…（開始後畫面會自動切換）</div>}
       {status === 'paused' && <div className="info-banner">老師已暫停遊戲，請稍候</div>}
-      {finished && <div className="info-banner success">遊戲結束！感謝參與。</div>}
+      {finished && <div className="info-banner success">遊戲結束！感謝參與，請等待老師帶領討論。</div>}
       {error && error.code !== 'UNAUTHORIZED' && <div className="error-banner">連線問題：{error.message}（會自動重試）</div>}
 
       {/* ==================== Phase 1: 決策輸入頁面 ==================== */}
@@ -77,7 +79,7 @@ export default function GameView({ token, onExitGame, onSeatLost }) {
       {/* ==================== Phase 2: 本期結算結果頁面 ==================== */}
       {(phase === 'result' || finished) && lastSummary && (
         <div className="phase-section">
-          {!finished && <div className="waiting-inline-prompt">請檢視失分情況並等待老師開啟下一周期</div>}
+          {!finished && <div className="waiting-inline-prompt">請等待老師檢視全班進度並開啟下一期...</div>}
 
           <div className="result-split-layout">
             {/* 左半部分：失分情況 */}
@@ -99,7 +101,7 @@ export default function GameView({ token, onExitGame, onSeatLost }) {
         </div>
       )}
 
-      {/* 歷史紀錄（橫軸周期，縱軸項目，可左右滑動） */}
+      {/* 歷史紀錄（橫軸周期 1, 2, 3... 由左至右，縱軸項目，可左右滑動） */}
       <div className="history-section">
         <h3>歷史紀錄</h3>
         <div className="table-scroll-x">
@@ -107,17 +109,17 @@ export default function GameView({ token, onExitGame, onSeatLost }) {
             <thead>
               <tr>
                 <th className="sticky-item-col">項目 \ 週期</th>
-                {history.length === 0 ? (
+                {sortedHistory.length === 0 ? (
                   <th>尚無紀錄</th>
                 ) : (
-                  history.map((row) => (
+                  sortedHistory.map((row) => (
                     <th key={row.week}>第 {row.week} 期</th>
                   ))
                 )}
               </tr>
             </thead>
             <tbody>
-              {history.length === 0 ? (
+              {sortedHistory.length === 0 ? (
                 <tr>
                   <td colSpan={2} className="empty-history-cell">第 1 期結算後就會出現紀錄</td>
                 </tr>
@@ -125,43 +127,43 @@ export default function GameView({ token, onExitGame, onSeatLost }) {
                 <>
                   <tr>
                     <td className="sticky-item-col">下游需求</td>
-                    {history.map((row) => <td key={row.week}>{row.incomingOrder}</td>)}
+                    {sortedHistory.map((row) => <td key={row.week}>{row.incomingOrder}</td>)}
                   </tr>
                   <tr>
                     <td className="sticky-item-col">上游到貨</td>
-                    {history.map((row) => <td key={row.week}>{row.arrivedShipment}</td>)}
+                    {sortedHistory.map((row) => <td key={row.week}>{row.arrivedShipment}</td>)}
                   </tr>
                   <tr>
                     <td className="sticky-item-col">給下游出貨</td>
-                    {history.map((row) => <td key={row.week}>{row.shippedOut}</td>)}
+                    {sortedHistory.map((row) => <td key={row.week}>{row.shippedOut}</td>)}
                   </tr>
                   <tr>
                     <td className="sticky-item-col">期末存貨</td>
-                    {history.map((row) => <td key={row.week}>{row.inventory}</td>)}
+                    {sortedHistory.map((row) => <td key={row.week}>{row.inventory}</td>)}
                   </tr>
                   <tr>
                     <td className="sticky-item-col">欠貨積欠</td>
-                    {history.map((row) => <td key={row.week}>{row.backlog}</td>)}
+                    {sortedHistory.map((row) => <td key={row.week}>{row.backlog}</td>)}
                   </tr>
                   <tr>
                     <td className="sticky-item-col">向上游訂貨</td>
-                    {history.map((row) => <td key={row.week}>{row.placedOrder}</td>)}
+                    {sortedHistory.map((row) => <td key={row.week}>{row.placedOrder}</td>)}
                   </tr>
                   <tr>
                     <td className="sticky-item-col">自己本期失分</td>
-                    {history.map((row) => <td key={row.week}>{row.myPenalty}</td>)}
+                    {sortedHistory.map((row) => <td key={row.week}>{row.myPenalty}</td>)}
                   </tr>
                   <tr>
                     <td className="sticky-item-col">自己累計失分</td>
-                    {history.map((row) => <td key={row.week}>{row.cumulativeMyPenalty}</td>)}
+                    {sortedHistory.map((row) => <td key={row.week}>{row.cumulativeMyPenalty}</td>)}
                   </tr>
                   <tr>
                     <td className="sticky-item-col">全組本期失分</td>
-                    {history.map((row) => <td key={row.week}>{row.groupPenalty}</td>)}
+                    {sortedHistory.map((row) => <td key={row.week}>{row.groupPenalty}</td>)}
                   </tr>
                   <tr>
                     <td className="sticky-item-col">全組累計失分</td>
-                    {history.map((row) => <td key={row.week}>{row.cumulativeGroupPenalty}</td>)}
+                    {sortedHistory.map((row) => <td key={row.week}>{row.cumulativeGroupPenalty}</td>)}
                   </tr>
                 </>
               )}
@@ -214,6 +216,7 @@ function DecisionForm({ model, paused, submitting, onSubmit }) {
             <input
               id="ship-input"
               type="number"
+              inputMode="numeric"
               min="0"
               max={availableStock}
               value={shipInput}
@@ -228,6 +231,7 @@ function DecisionForm({ model, paused, submitting, onSubmit }) {
           <input
             id="order-input"
             type="number"
+            inputMode="numeric"
             min="0"
             max={MAX_ORDER}
             value={orderInput}

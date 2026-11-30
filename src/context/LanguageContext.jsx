@@ -12,7 +12,7 @@ export function LanguageProvider({ children }) {
     }
   });
 
-  const toggleLang = (nextLang) => {
+  const switchLang = (nextLang) => {
     const target = nextLang || (lang === 'zh' ? 'en' : 'zh');
     setLang(target);
     try {
@@ -28,16 +28,28 @@ export function LanguageProvider({ children }) {
     return typeof val === 'function' ? val(...args) : val;
   };
 
-  // 統一處理角色名稱翻譯（支援 roleId 或原本帶英文括號的名稱）
+  // 自動依據角色 ID 或中文角色名稱回傳對應語系名稱
   const getRoleName = (roleId, fallbackName) => {
-    const key = `role_${String(roleId || '').toLowerCase()}`;
     const dict = TRANSLATIONS[lang] || TRANSLATIONS.zh;
-    if (dict[key]) return dict[key];
-    return String(fallbackName || '').replace(/\s*\([^)]*\)\s*/g, '').trim();
+    const rawId = String(roleId || '').toLowerCase();
+    if (dict[`role_${rawId}`]) return dict[`role_${rawId}`];
+
+    const cleanZh = String(fallbackName || '').replace(/\s*\([^)]*\)\s*/g, '').trim();
+    const zhToKey = {
+      零售商: 'role_retailer',
+      批發商: 'role_wholesaler',
+      分銷商: 'role_distributor',
+      製造商: 'role_manufacturer',
+      工廠: 'role_factory',
+    };
+    if (zhToKey[cleanZh] && dict[zhToKey[cleanZh]]) {
+      return dict[zhToKey[cleanZh]];
+    }
+    return cleanZh;
   };
 
   return (
-    <LanguageContext.Provider value={{ lang, setLang: toggleLang, t, getRoleName }}>
+    <LanguageContext.Provider value={{ lang, setLang: switchLang, t, getRoleName }}>
       {children}
     </LanguageContext.Provider>
   );

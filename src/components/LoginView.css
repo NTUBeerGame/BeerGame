@@ -74,3 +74,74 @@
   border-radius: 6px;
   font-size: 0.85rem;
 }
+
+/* 右上角雙語滑動膠囊開關 */
+.lang-toggle-pill {
+  position: fixed;
+  top: 1.1rem;
+  right: 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  width: 104px;
+  height: 34px;
+  padding: 3px;
+  border-radius: 9999px;
+  background: #0f172a;
+  border: 1px solid #334155;
+  cursor: pointer;
+  z-index: 50;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.lang-toggle-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 48px;
+  height: 26px;
+  border-radius: 9999px;
+  background: #f8fafc;
+  transform: translateX(0);
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.lang-toggle-pill.is-en .lang-toggle-thumb {
+  transform: translateX(48px);
+}
+
+.lang-toggle-text {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #94a3b8;
+  transition: color 0.2s ease;
+  user-select: none;
+}
+
+.lang-toggle-text.active {
+  color: #0f172a;
+}
+
+/* 登入頁標題與表單細節 */
+.login-brand-title {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 2.35rem;
+  font-style: italic;
+  letter-spacing: 2px;
+}
+
+.login-error-gap {
+  margin-bottom: 1rem;
+}
+
+.login-form .form-item label {
+  text-align: left;
+}
+
+.code-input {
+  letter-spacing: 0.2em;
+}

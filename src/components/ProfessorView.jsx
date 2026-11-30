@@ -3,22 +3,24 @@ import './ProfessorView.css';
 import { useProfessor } from '../hooks/useProfessor.js';
 import { ROLE_INFO } from '../lib/adapters.js';
 import ClassAdminPanel from './ClassAdminPanel.jsx';
+import { useLanguage } from '../context/LanguageContext.jsx';
 
 export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
+  const { t, getRoleName } = useLanguage();
   const { model, error, loading, busy, start, pause, resolve, nextWeek, end, deleteClass, downloadCsv } = useProfessor(teacherToken);
-  const [selectedView, setSelectedView] = useState('overview'); // 'overview' | group.id
+  const [selectedView, setSelectedView] = useState('overview');
   const [notReady, setNotReady] = useState(null);
   const [message, setMessage] = useState('');
   const [showToken, setShowToken] = useState(Boolean(justCreated));
 
   if (loading) {
-    return <div className="prof-container"><p className="submission-progress">載入主控台中…</p></div>;
+    return <div className="prof-container"><p className="submission-progress">{t('loadingConsole')}</p></div>;
   }
   if (!model) {
     return (
       <div className="prof-container">
-        <div className="error-banner">無法載入主控台：{error?.message ?? '未知錯誤'}</div>
-        <button className="exit-btn" onClick={onLogout}>回到登入頁</button>
+        <div className="error-banner">{t('consoleLoadFail')}{error?.message ?? t('unknownError')}</div>
+        <button className="exit-btn" onClick={onLogout}>{t('backToLogin')}</button>
       </div>
     );
   }
@@ -37,18 +39,17 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
     const r = await act(() => resolve(force ? { force: true } : undefined));
     if (!r) return;
     setNotReady(r.notReady?.length ? r.notReady : null);
-    if (r.resolved.length) setMessage(`已結算第 ${r.resolved.join('、')} 組，學生端已跳轉至結果報告頁`);
+    if (r.resolved.length) setMessage(t('msgResolved', r.resolved.join('、')));
   };
 
   const handleNextWeek = async () => {
     setNotReady(null);
     const r = await act(() => nextWeek());
-    if (r) setMessage(`已開啟第 ${model.currentWeek + 1} 期，學生端已切回決策輸入頁`);
+    if (r) setMessage(t('msgNextWeek', model.currentWeek + 1));
   };
 
   const { status, globalPhase, currentWeek } = model;
 
-  // 計算全班總覽數據
   const overviewRows = model.groups.map((g) => {
     const roundTotalPenalty = g.roleStatuses.reduce(
       (sum, item) => sum + (item.invPenalty ?? 0) + (item.delayPenalty ?? 0),
@@ -68,6 +69,7 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
 
     return {
       id: g.id,
+      groupNo: g.groupNo,
       label: g.label,
       status: g.status,
       phase: g.phase,
@@ -79,7 +81,6 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
     };
   });
 
-  // 失分越少排名越靠前（由小到大升冪排列，同分並列）
   const ascendingScores = [...overviewRows]
     .map((r) => r.groupPenalty)
     .sort((a, b) => a - b);
@@ -89,7 +90,6 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
     rank: ascendingScores.indexOf(row.groupPenalty) + 1,
   }));
 
-  // 判斷全班是否皆已提交決策
   const playingGroups = overviewRows.filter((g) => g.status === 'playing');
   const everyoneSubmitted =
     model.allGroupsSubmitted ||
@@ -99,56 +99,54 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
 
   let badge;
   if (status === 'waiting') {
-    badge = <span className="status-badge bg-amber">等待開始</span>;
+    badge = <span className="status-badge bg-amber">{t('badgeWaiting')}</span>;
   } else if (status === 'paused') {
-    badge = <span className="status-badge bg-amber">已暫停</span>;
+    badge = <span className="status-badge bg-amber">{t('badgePaused')}</span>;
   } else if (status === 'finished') {
-    badge = <span className="status-badge bg-green">遊戲結束</span>;
+    badge = <span className="status-badge bg-green">{t('badgeFinished')}</span>;
   } else if (everyoneSubmitted) {
-    badge = <span className="status-badge bg-green">全部組別均已提交決策</span>;
+    badge = <span className="status-badge bg-green">{t('badgeAllSubmitted')}</span>;
   } else {
-    badge = <span className="status-badge bg-amber">尚有組別尚未提交決策</span>;
+    badge = <span className="status-badge bg-amber">{t('badgeSomeUnsubmitted')}</span>;
   }
-
-  // 去除角色名稱裡的英文括號（例如 "零售商 (Retailer)" -> "零售商"）
-  const cleanRoleName = (name) => String(name || '').replace(/\s*\([^)]*\)\s*/g, '').trim();
 
   return (
     <div className="prof-container">
       <header className="prof-header">
         <div>
           <h2 className="prof-brand-title">
-            🎓 <span className="brand-art-font">Beer Game</span>
-            <span className="teacher-role-tag">（教師端）</span>
+            🎓 <span className="brand-art-font">{t('brandTitle')}</span>
+            <span className="teacher-role-tag">{t('teacherTag')}</span>
           </h2>
-          <p className="header-join-code">學生班級代碼：<strong>{model.joinCode}</strong></p>
+          <p className="header-join-code">{t('studentJoinCode')}<strong>{model.joinCode}</strong></p>
         </div>
         <div className="prof-header-actions">
           <button className="exit-btn" onClick={() => setShowToken((v) => !v)}>
-            {showToken ? '隱藏教師代碼' : '顯示教師代碼'}
+            {showToken ? t('hideToken') : t('showToken')}
           </button>
-          <button className="exit-btn" onClick={onLogout}>登出主控台</button>
+          <button className="exit-btn" onClick={onLogout}>{t('logoutConsole')}</button>
         </div>
       </header>
 
       {showToken && (
         <div className="info-banner">
-          {justCreated && <strong>班級建立成功！</strong>}
+          {justCreated && <strong>{t('classCreatedSuccess')}</strong>}
           <div>
-            教師代碼（之後在其他裝置進入主控台要用，<strong>請複製存好、不要給學生</strong>）：
+            {t('teacherTokenHintPrefix')}
+            <strong>{t('teacherTokenHintBold')}</strong>
+            {t('teacherTokenHintSuffix')}
           </div>
           <code className="token-code">{teacherToken}</code>
         </div>
       )}
 
-      {/* 無外框，下方以分隔線區隔 */}
       <div className="prof-control-banner">
         <div className="banner-info">
           <div className="phase-pill">
-            目前進程：
+            {t('currentProgress')}
             <strong>
-              {status === 'waiting' ? '尚未開始' : `第 ${currentWeek} 期`}
-              <span className="weeks-total"> / 共 {model.totalWeeks} 期</span>
+              {status === 'waiting' ? t('notStartedYet') : t('currentWeekLabel', currentWeek)}
+              <span className="weeks-total">{t('totalWeeksUnit', model.totalWeeks)}</span>
             </strong>
             {badge}
           </div>
@@ -157,29 +155,33 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
         <div className="banner-action">
           {status === 'waiting' && (
             <button className="btn-primary prof-big-btn" disabled={busy} onClick={() => act(() => start())}>
-              開始遊戲
+              {t('startGameBtn')}
             </button>
           )}
           {status === 'paused' && (
             <button className="btn-primary prof-big-btn" disabled={busy} onClick={() => act(() => start())}>
-              繼續遊戲
+              {t('resumeGameBtn')}
             </button>
           )}
           {status === 'playing' && globalPhase === 'decision' && (
             <button className="btn-primary prof-big-btn" disabled={busy} onClick={() => handleResolve(false)}>
-              結算本期
+              {t('resolveRoundBtn')}
             </button>
           )}
           {status === 'playing' && globalPhase === 'result' && (
             <button className="btn-primary prof-big-btn" disabled={busy} onClick={handleNextWeek}>
-              開啟第 {currentWeek + 1} 期
+              {t('openNextWeekBtn', currentWeek + 1)}
             </button>
           )}
           <div className="secondary-actions">
             {status === 'playing' && (
-              <button className="quick-test-btn" disabled={busy} onClick={() => act(() => pause())}>暫停遊戲</button>
+              <button className="quick-test-btn" disabled={busy} onClick={() => act(() => pause())}>
+                {t('pauseGameBtn')}
+              </button>
             )}
-            <button className="quick-test-btn" onClick={() => act(() => downloadCsv())}>下載 CSV</button>
+            <button className="quick-test-btn" onClick={() => act(() => downloadCsv())}>
+              {t('downloadCsvBtn')}
+            </button>
           </div>
         </div>
       </div>
@@ -189,75 +191,77 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
       {notReady && (
         <div className="warn-banner">
           <div>
-            以下組別還有人沒送出，這次沒有結算：
+            {t('notReadyTitle')}
             {notReady.map((g) => (
               <div key={g.groupNo}>
-                ・第 {g.groupNo} 組：{g.waitingFor.map((r) => cleanRoleName(ROLE_INFO[r].name)).join('、')}
+                {t(
+                  'notReadyRow',
+                  g.groupNo,
+                  g.waitingFor.map((r) => getRoleName(r, ROLE_INFO[r]?.name)).join('、')
+                )}
               </div>
             ))}
           </div>
           <button className="btn-primary" disabled={busy} onClick={() => handleResolve(true)}>
-            強制結算（未送出者預設出貨與訂貨皆為 0）
+            {t('forceResolveBtn')}
           </button>
         </div>
       )}
 
-      {/* 組別情況下拉選單（固定最上方為全班情況總覽） */}
       <div className="prof-filter-row">
         <div className="group-select-bar">
-          <label htmlFor="prof-group-select">組別情況：</label>
+          <label htmlFor="prof-group-select">{t('groupStatusLabel')}</label>
           <select
             id="prof-group-select"
             value={selectedView}
             onChange={(e) => setSelectedView(e.target.value)}
           >
-            <option value="overview">全班情況總覽</option>
+            <option value="overview">{t('allClassOverview')}</option>
             {model.groups.map((g) => (
               <option key={g.id} value={g.id}>
-                {g.label}
+                {t('groupOptionLabel', g.groupNo, g.label)}
               </option>
             ))}
           </select>
         </div>
       </div>
 
-      {/* 視圖 A：全班情況總覽 */}
       {selectedView === 'overview' ? (
         <div className="prof-card">
-          <h3>全班情況總覽</h3>
+          <h3>{t('allClassOverview')}</h3>
           <div className="table-responsive">
             <table className="prof-table">
               <thead>
                 <tr>
-                  <th>組別</th>
-                  <th>提交狀態</th>
-                  <th>排名</th>
-                  <th>本期失分</th>
-                  <th>累計存貨失分</th>
-                  <th>累計欠貨失分</th>
-                  <th>累計總失分</th>
+                  <th>{t('colGroup')}</th>
+                  <th>{t('colSubmitStatus')}</th>
+                  <th>{t('colRank')}</th>
+                  <th>{t('colRoundPenalty')}</th>
+                  <th>{t('colCumInvPenalty')}</th>
+                  <th>{t('colCumDelayPenalty')}</th>
+                  <th>{t('colCumTotalPenalty')}</th>
                 </tr>
               </thead>
               <tbody>
                 {overviewWithRank.map((row) => (
                   <tr key={row.id}>
-                    <td><strong>{row.label}</strong></td>
+                    <td><strong>{t('groupOptionLabel', row.groupNo, row.label)}</strong></td>
                     <td>
                       {row.status !== 'playing' || row.phase !== 'decision' ? (
                         <span className="text-muted-cell">-</span>
                       ) : row.isAllSubmitted ? (
                         <span className="status-submitted-white">
-                          已提交 <span className="green-check">✓</span>
+                          {t('statusSubmitted')} <span className="green-check">✓</span>
                         </span>
                       ) : (
-                        <span className="status-unsubmitted-amber">尚未提交</span>
+                        <span className="status-unsubmitted-amber">{t('statusUnsubmitted')}</span>
                       )}
                     </td>
-                    <td><strong>第 {row.rank} 名</strong></td>
-                    <td>{row.roundTotalPenalty} 分</td>
-                    <td>{row.cumInvPenalty} 分</td>
-                    <td>{row.cumDelayPenalty} 分</td>
-                    <td className="text-total"><strong>{row.groupPenalty} 分</strong></td>
+                    <td><strong>{t('rankText', row.rank)}</strong></td>
+                    <td>{row.roundTotalPenalty} {t('unitScore')}</td>
+                    <td>{row.cumInvPenalty} {t('unitScore')}</td>
+                    <td>{row.cumDelayPenalty} {t('unitScore')}</td>
+                    <td className="text-total"><strong>{row.groupPenalty} {t('unitScore')}</strong></td>
                   </tr>
                 ))}
               </tbody>
@@ -265,22 +269,24 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
           </div>
         </div>
       ) : (
-        /* 視圖 B：單一組別詳細數據 */
         <div className="prof-card">
-          <h3>{selectedGroup.label}（小組代碼 {selectedGroup.code}）</h3>
+          <h3>
+            {t('groupOptionLabel', selectedGroup.groupNo, selectedGroup.label)}
+            {t('groupCodeSub', selectedGroup.code)}
+          </h3>
           <div className="table-responsive">
             <table className="prof-table">
               <thead>
                 <tr>
-                  <th>角色</th>
-                  <th>提交狀態</th>
-                  <th>目前存貨總量</th>
-                  {model.manualShipping && <th>本期出貨</th>}
-                  <th>本期訂單</th>
-                  <th>本期存貨失分</th>
-                  <th>本期欠貨失分</th>
-                  <th>本期總失分</th>
-                  <th>累計總失分</th>
+                  <th>{t('colRole')}</th>
+                  <th>{t('colSubmitStatus')}</th>
+                  <th>{t('colCurrStock')}</th>
+                  {model.manualShipping && <th>{t('colRoundShip')}</th>}
+                  <th>{t('colRoundOrder')}</th>
+                  <th>{t('colRoundInvPenalty')}</th>
+                  <th>{t('colRoundDelayPenalty')}</th>
+                  <th>{t('colRoundNodePenalty')}</th>
+                  <th>{t('colCumTotalPenalty')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -288,31 +294,31 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
                   const roundNodePenalty = (item.invPenalty ?? 0) + (item.delayPenalty ?? 0);
                   return (
                     <tr key={item.roleId}>
-                      <td><strong>{cleanRoleName(item.roleName)}</strong></td>
+                      <td><strong>{getRoleName(item.roleId, item.roleName)}</strong></td>
                       <td>
                         {selectedGroup.status !== 'playing' || selectedGroup.phase !== 'decision' ? (
                           '-'
                         ) : item.isAuto ? (
                           <span className="status-submitted-white">
-                            已自動帶入 <span className="green-check">✓</span>
+                            {t('statusAutoFilled')} <span className="green-check">✓</span>
                           </span>
                         ) : item.submitted ? (
                           <span className="status-submitted-white">
-                            已提交 <span className="green-check">✓</span>
+                            {t('statusSubmitted')} <span className="green-check">✓</span>
                           </span>
                         ) : (
-                          <span className="status-unsubmitted-amber">尚未提交</span>
+                          <span className="status-unsubmitted-amber">{t('statusUnsubmitted')}</span>
                         )}
                       </td>
-                      <td><strong>{item.inventory} 箱</strong></td>
+                      <td><strong>{item.inventory} {t('unitBox')}</strong></td>
                       {model.manualShipping && (
-                        <td>{item.shipPlaced !== null ? `${item.shipPlaced} 箱` : '-'}</td>
+                        <td>{item.shipPlaced !== null ? `${item.shipPlaced} ${t('unitBox')}` : '-'}</td>
                       )}
-                      <td>{item.orderPlaced !== null ? `${item.orderPlaced} 箱` : '-'}</td>
-                      <td>{item.invPenalty} 分</td>
-                      <td>{item.delayPenalty} 分</td>
-                      <td><strong>{roundNodePenalty} 分</strong></td>
-                      <td className="text-total"><strong>{item.myPenalty} 分</strong></td>
+                      <td>{item.orderPlaced !== null ? `${item.orderPlaced} ${t('unitBox')}` : '-'}</td>
+                      <td>{item.invPenalty} {t('unitScore')}</td>
+                      <td>{item.delayPenalty} {t('unitScore')}</td>
+                      <td><strong>{roundNodePenalty} {t('unitScore')}</strong></td>
+                      <td className="text-total"><strong>{item.myPenalty} {t('unitScore')}</strong></td>
                     </tr>
                   );
                 })}

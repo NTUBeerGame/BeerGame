@@ -2,10 +2,12 @@ import { useState } from 'react';
 import './LobbyView.css';
 import { useLobby } from '../hooks/useLobby.js';
 import { ROLE_INFO } from '../lib/adapters.js';
+import { useLanguage } from '../context/LanguageContext.jsx';
 
 const ROLES = Object.entries(ROLE_INFO).map(([id, info]) => ({ id, ...info }));
 
 export default function LobbyView({ nickname, joinCode, onLogout, onStartGame }) {
+  const { t, getRoleName } = useLanguage();
   const { model, seat, error, loading, claimRole, leaveRole } = useLobby(joinCode, nickname);
   const [selectedGroupId, setSelectedGroupId] = useState(null);
   const [actionError, setActionError] = useState('');
@@ -13,13 +15,13 @@ export default function LobbyView({ nickname, joinCode, onLogout, onStartGame })
   const [menuOpen, setMenuOpen] = useState(false);
 
   if (loading) {
-    return <div className="lobby-container"><p className="lobby-hint">載入大廳中…</p></div>;
+    return <div className="lobby-container"><p className="lobby-hint">{t('loadingLobby')}</p></div>;
   }
   if (!model) {
     return (
       <div className="lobby-container">
-        <div className="error-banner">無法載入大廳：{error?.message ?? '未知錯誤'}</div>
-        <button className="logout-btn" onClick={onLogout}>回到登入頁</button>
+        <div className="error-banner">{t('lobbyLoadFail')}{error?.message ?? t('unknownError')}</div>
+        <button className="logout-btn" onClick={onLogout}>{t('backToLogin')}</button>
       </div>
     );
   }
@@ -73,14 +75,14 @@ export default function LobbyView({ nickname, joinCode, onLogout, onStartGame })
   return (
     <div className="lobby-container">
       <div className="user-bar">
-        <span className="brand-logo">Beer Game</span>
+        <span className="brand-logo">{t('brandTitle')}</span>
 
         <div className="profile-menu-wrapper">
           <button
             type="button"
             className="profile-circle-btn"
             onClick={() => setMenuOpen((prev) => !prev)}
-            aria-label="個人資訊選單"
+            aria-label={t('profileAria')}
           >
             <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
               <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z" />
@@ -90,16 +92,16 @@ export default function LobbyView({ nickname, joinCode, onLogout, onStartGame })
           {menuOpen && (
             <div className="profile-dropdown">
               <div className="dropdown-info-row">
-                <span className="dropdown-label">班級</span>
+                <span className="dropdown-label">{t('classLabel')}</span>
                 <span className="dropdown-value">{model.className || joinCode}</span>
               </div>
               <div className="dropdown-info-row">
-                <span className="dropdown-label">暱稱</span>
+                <span className="dropdown-label">{t('nicknameShort')}</span>
                 <span className="dropdown-value">{nickname}</span>
               </div>
               <div className="dropdown-divider" />
               <button type="button" className="dropdown-logout-btn" onClick={handleLogout}>
-                登出
+                {t('logout')}
               </button>
             </div>
           )}
@@ -107,14 +109,14 @@ export default function LobbyView({ nickname, joinCode, onLogout, onStartGame })
       </div>
 
       <header className="lobby-header">
-        <h1>歡迎進入 Beer Game</h1>
+        <h1>{t('welcomeLobby')}</h1>
       </header>
 
       {actionError && <div className="error-banner">{actionError}</div>}
 
       <div className="group-selection">
         <div className="lobby-select-row">
-          <label htmlFor="group-select">組別：</label>
+          <label htmlFor="group-select">{t('groupLabel')}</label>
           <select
             id="group-select"
             value={group.id}
@@ -123,22 +125,22 @@ export default function LobbyView({ nickname, joinCode, onLogout, onStartGame })
           >
             {model.groups.map((g) => (
               <option key={g.id} value={g.id}>
-                {g.label}
-                {g.status === 'playing' ? '・進行中' : g.status === 'finished' ? '・已結束' : ''}
+                {t('groupOptionLabel', g.groupNo, g.label)}
+                {g.status === 'playing' ? t('statusPlaying') : g.status === 'finished' ? t('statusFinished') : ''}
               </option>
             ))}
           </select>
         </div>
 
         <div className="lobby-select-row">
-          <label htmlFor="role-select">角色：</label>
+          <label htmlFor="role-select">{t('roleLabel')}</label>
           <select
             id="role-select"
             value={myRole || ''}
             onChange={handleRoleSelect}
             disabled={busy}
           >
-            <option value="">請選擇角色</option>
+            <option value="">{t('selectRolePlaceholder')}</option>
             {ROLES.map((role) => {
               const occupant = slots[role.id];
               const isMine = myRole === role.id;
@@ -150,8 +152,8 @@ export default function LobbyView({ nickname, joinCode, onLogout, onStartGame })
                   value={role.id}
                   disabled={isOccupiedByOther || (started && !isMine)}
                 >
-                  {role.name}
-                  {isOccupiedByOther ? `（已被 ${occupant} 選擇）` : ''}
+                  {getRoleName(role.id, role.name)}
+                  {isOccupiedByOther ? t('occupiedBy', occupant) : ''}
                 </option>
               );
             })}
@@ -166,7 +168,7 @@ export default function LobbyView({ nickname, joinCode, onLogout, onStartGame })
           disabled={!seat || busy}
           onClick={() => onStartGame(seat)}
         >
-          進入遊戲
+          {t('enterGameBtn')}
         </button>
       </div>
     </div>

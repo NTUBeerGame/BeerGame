@@ -5,6 +5,7 @@ import LobbyView from './components/LobbyView';
 import GameView from './components/GameView';
 import ProfessorView from './components/ProfessorView';
 import { studentStore, teacherStore } from './lib/api.js';
+import { LanguageProvider } from './context/LanguageContext.jsx';
 
 // 重新整理頁面時，從瀏覽器記住的資料回到上次的畫面
 function initialView() {
@@ -67,35 +68,37 @@ export default function App() {
   };
 
   return (
-    <main>
-      {view === 'login' && (
-        <LoginView onStudentLogin={handleStudentLogin} onTeacherLogin={handleTeacherLogin} />
-      )}
+    <LanguageProvider>
+      <main>
+        {view === 'login' && (
+          <LoginView onStudentLogin={handleStudentLogin} onTeacherLogin={handleTeacherLogin} />
+        )}
 
-      {view === 'lobby' && student && (
-        <LobbyView
-          nickname={student.nickname}
-          joinCode={student.joinCode}
-          onLogout={handleStudentLogout}
-          onStartGame={handleStartGame}
-        />
-      )}
+        {view === 'lobby' && student && (
+          <LobbyView
+            nickname={student.nickname}
+            joinCode={student.joinCode}
+            onLogout={handleStudentLogout}
+            onStartGame={handleStartGame}
+          />
+        )}
 
-      {view === 'game' && student?.seat && (
-        <GameView
-          token={student.seat.token}
-          onExitGame={() => setView('lobby')}
-          onSeatLost={handleSeatLost}
-        />
-      )}
+        {view === 'game' && student?.seat && (
+          <GameView
+            token={student.seat.token}
+            onExitGame={() => setView('lobby')}
+            onSeatLost={handleSeatLost}
+          />
+        )}
 
-      {view === 'professor' && teacherToken && (
-        <ProfessorView
-          teacherToken={teacherToken}
-          justCreated={justCreated}
-          onLogout={handleTeacherLogout}
-        />
-      )}
-    </main>
+        {view === 'professor' && teacherToken && (
+          <ProfessorView
+            teacherToken={teacherToken}
+            justCreated={justCreated}
+            onLogout={handleTeacherLogout}
+          />
+        )}
+      </main>
+    </LanguageProvider>
   );
 }

@@ -99,3 +99,45 @@
     align-items: stretch;
   }
 }
+
+.admin-header-bar {
+  background: #0b1120;
+  border-left: 4px solid #60a5fa;
+  padding: 0.65rem 1rem;
+  border-radius: 6px;
+  margin-bottom: 1.25rem;
+}
+
+.admin-header-bar h3 {
+  color: #93c5fd;
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.admin-end-inline {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.admin-end-note {
+  margin: 0;
+}
+
+.admin-danger-title {
+  display: block;
+  margin-bottom: 0.65rem;
+}
+
+.admin-delete-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.admin-csv-reminder {
+  font-size: 0.85rem;
+  color: #f59e0b;
+}

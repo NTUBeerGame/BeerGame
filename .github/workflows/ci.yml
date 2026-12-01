@@ -1,0 +1,40 @@
+# 自動檢查：每次 push 或開 PR，GitHub 都會幫忙跑一次「能不能建置、測試有沒有過」。
+# 結果會顯示在 GitHub 的 Actions 分頁、commit 旁邊的 ✓ / ✗，以及 PR 頁面上，所有組員都看得到。
+name: 自動檢查
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+# 同一個 branch 連續 push 時，取消還在跑的舊檢查，只跑最新的
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: 建置與測試
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 取得程式碼
+        uses: actions/checkout@v4
+
+      - name: 安裝 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 安裝套件
+        run: npm install --no-audit --no-fund
+
+      - name: 程式碼檢查（lint）
+        run: npm run lint
+
+      - name: 遊戲引擎與 API 測試
+        run: npm test
+
+      - name: 建置網站（跟 Vercel 部署時做的一樣）
+        run: npm run build

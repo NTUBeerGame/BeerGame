@@ -219,7 +219,10 @@ export const TRANSLATIONS = {
     groupLabel: 'Group:',
     roleLabel: 'Role:',
     selectRolePlaceholder: 'Select a role',
-    groupOptionLabel: (no, fallback) => (no ? `Group ${no}` : fallback),
+    groupOptionLabel: (no, fallback) => {
+      const num = no || String(fallback || '').match(/\d+/)?.[0];
+      return num ? `Group ${num}` : fallback;
+    },
     statusPlaying: '・In Progress',
     statusFinished: '・Finished',
     occupiedBy: (name) => ` (Taken by ${name})`,

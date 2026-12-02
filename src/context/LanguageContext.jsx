@@ -63,7 +63,7 @@ export function LanguageProvider({ children }) {
   };
 
   return (
-    <LanguageContext.Provider value={{ lang, setLang: switchLang, t, getRoleName }}>
+    <LanguageContext.Provider value={{ lang, setLang: switchLang, t, getRoleName, getGroupName }}>
       {children}
     </LanguageContext.Provider>
   );

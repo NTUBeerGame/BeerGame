@@ -48,6 +48,20 @@ export function LanguageProvider({ children }) {
     return cleanZh;
   };
 
+  const getGroupName = (groupIdOrNumber, fallbackName) => {
+    const str = String(fallbackName || '').trim();
+    if (lang === 'en') {
+      // 1. 優先從中文字串抓取數字（例如 "第 1 組" -> "Team 1"）
+      const match = str.match(/第\s*(\d+)\s*組/);
+      if (match) return `Team ${match[1]}`;
+      // 2. 若後端沒傳中文名稱但有傳組別編號，直接組合
+      if (typeof groupIdOrNumber === 'number' || /^\d+$/.test(String(groupIdOrNumber))) {
+        return `Team ${groupIdOrNumber}`;
+      }
+    }
+    return str || (groupIdOrNumber ? `第 ${groupIdOrNumber} 組` : '');
+  };
+
   return (
     <LanguageContext.Provider value={{ lang, setLang: switchLang, t, getRoleName }}>
       {children}

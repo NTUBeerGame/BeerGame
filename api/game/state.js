@@ -12,7 +12,7 @@ export default route(['GET'], async (req) => {
 
   const [game, gs, teammates, allRecords, myOrders] = await Promise.all([
     sb.from('games')
-      .select('id, class_id, code, group_no, status, phase, current_week, submitted_roles')
+      .select('id, class_id, code, group_no, status, phase, current_week, submitted_roles, coach_enabled')
       .eq('id', seat.game_id)
       .single()
       .then(check),
@@ -61,6 +61,7 @@ export default route(['GET'], async (req) => {
       phase: game.phase, // decision = 決策輸入中、result = 檢視上一期結算
       week: game.current_week, // 目前（或下一個）要決策的期數
       submittedRoles: game.submitted_roles,
+      coachEnabled: game.coach_enabled, // 這一組有沒有 AI 教練（A/B 實驗）
     },
     seat: { role: seat.role, nickname: seat.nickname },
     teammates,

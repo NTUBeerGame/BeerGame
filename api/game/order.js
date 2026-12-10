@@ -1,8 +1,9 @@
 // POST /api/game/order   （Authorization: Bearer <座位 token>）
-// 送出本期決策。body: { week, order, ship? }
+// 送出本期決策。body: { week, order, ship?, decisionMs? }
 //   week  = 畫面上的期數，用來防止「已經進下一期卻送到舊的期」
 //   order = 向上游訂貨量
 //   ship  = 給下游出貨量（manualShipping 開啟時必填，上限 = view.maxShip）
+//   decisionMs = 從畫面出現到送出花了幾毫秒（選填；AI 教練與研究分析用）
 // 結算前可以重送覆蓋。pacing = 'auto' 時全組都送出就會直接結算。
 import { route, readBody, bearerToken, HttpError } from '../_lib/http.js';
 import { db } from '../_lib/supabase.js';
@@ -18,6 +19,10 @@ export default route(['POST'], async (req) => {
   if (!Number.isInteger(order) || order < 0 || order > MAX_ORDER) {
     throw new HttpError(400, 'INVALID_ORDER', `訂貨量必須是 0–${MAX_ORDER} 的整數`);
   }
+
+  // 決策耗時：超出合理範圍（0–1 小時）就當作沒有紀錄，不擋送出
+  const ms = Number(body.decisionMs);
+  const decisionMs = Number.isFinite(ms) && ms >= 0 && ms <= 3_600_000 ? Math.round(ms) : null;
 
   // 出貨量：先在這裡檢查上限，錯誤訊息比較友善；結算時引擎會再檢查一次
   const gs = await getGameState(seat.game_id);
@@ -40,6 +45,7 @@ export default route(['POST'], async (req) => {
     p_role: seat.role,
     p_quantity: order,
     p_ship: ship,
+    p_decision_ms: decisionMs,
   });
   if (error) throw mapDbError(error);
 

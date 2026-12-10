@@ -1,7 +1,7 @@
 // 遊戲相關的資料庫操作。API 路由只負責解析參數，邏輯都在這裡。
 import { db } from './supabase.js';
 import { HttpError, check } from './http.js';
-import { ROLES, advanceRound, autoOrder, getPlayerView } from '../../src/engine/index.js';
+import { ROLES, advanceRound, agentOrder, getPlayerView } from '../../src/engine/index.js';
 
 // 去掉容易混淆的 0/O、1/I/L
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -83,12 +83,12 @@ export async function tryAdvance(gameId, { force = false, byTeacher = false } = 
   const waitingFor = [...humanRoles].filter((r) => !(r in orders));
   if (waitingFor.length > 0 && !force) return { advanced: false, waitingFor };
 
-  // 自動代下（之後 Player Agent 就是接在這裡：controller === 'agent' 時改呼叫 LLM）
-  // 出貨沒給 = 引擎自動出到最多
+  // 沒人坐的角色、沒送出的真人 → 由 Player Agent 依班級設定的性格代為決策
+  // （Sterman 錨定與調整模型，不需呼叫 LLM）。出貨沒給 = 引擎自動出到最多
   const fills = [];
   for (const role of ROLES) {
     if (role in orders) continue;
-    const quantity = autoOrder(getPlayerView(state, role));
+    const quantity = agentOrder(getPlayerView(state, role), state.config.agentStyle);
     orders[role] = quantity;
     fills.push({ role, quantity, source: humanRoles.has(role) ? 'timeout' : 'auto' });
   }

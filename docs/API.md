@@ -29,6 +29,10 @@
 | `holdingCost` / `backlogCost` | 1 / 2 | 每箱每期失分 |
 | `orderDelay` / `shipDelay` | 2 / 2 | 訂單傳遞、運輸各需幾期 |
 | `demand` | 4,4,4,4,8,8… | 顧客需求序列 |
+| `agentStyle` | `'typical'` | AI 隊友風格：`rational` 理性型、`typical` 一般型（Sterman 實驗真人平均）、`panic` 恐慌型、`passThrough` 照單全收 |
+| `coachMode` | `'on'` | AI 教練：`on` 全班、`off` 關閉、`ab` 單號組開／雙號組關（A/B 對照） |
+
+AI 隊友用 Sterman（1989）錨定與調整模型決策：`訂貨 = 預期需求 + αS ×（庫存缺口 − β × 在途缺口）`，參數在 `src/engine/policies.js` 的 `AGENT_STYLES`，不需呼叫 LLM。
 
 ## 學生
 
@@ -38,29 +42,46 @@
 | `POST /api/game/join` `{ gameId 或 code, nickname, role? }` | 佔位 → `{ token, gameId, classId, groupNo, role }` |
 | `POST /api/game/leave`（token） | 放棄位置，只能在開始前 |
 | `GET /api/game/state`（token） | 自己的畫面資料，見下方 |
-| `POST /api/game/order`（token）`{ week, order, ship }` | 送出本期決策，結算前可重送 |
+| `POST /api/game/order`（token）`{ week, order, ship, decisionMs? }` | 送出本期決策，結算前可重送。`decisionMs` = 從畫面出現到送出的毫秒數 |
+| `POST /api/coach`（token）`{ action: 'question' }` | 剛結算那一期的教練提問 → `{ enabled, week, question: { content, signal } \| null, answer }` |
+| `POST /api/coach`（token）`{ action: 'answer', week, text }` | 回答提問（≤ 500 字，可修改） |
+| `POST /api/coach`（token）`{ action: 'debrief' }` | 遊戲結束後的個人化回顧 → `{ enabled, debrief }` |
 
 `GET /api/game/state` 主要欄位：
 
-- `game`：`status`（waiting／playing／paused／finished）、`phase`（decision／result）、`week`、`submittedRoles`
+- `game`：`status`（waiting／playing／paused／finished）、`phase`（decision／result）、`week`、`submittedRoles`、`coachEnabled`
 - `view`：`beginInventory` 期初存貨、`received` 本期到貨、`inventory` 可用存貨、`backlog` 上期欠貨、`incomingOrder` 下游新訂單、`totalDemand`、`maxShip`、`inTransit`、`totalCost`
 - `rules`：`holdingCost`、`backlogCost`、`manualShipping`、`leadTime`
 - `mySubmission`：本期已送出的 `{ order, ship }` 或 `null`
 - `lastResult`：上一期結算（結果頁用）
 - `history`：自己每期紀錄＋`groupWeekCost`／`groupTotalCost`（整組加總，看不到隊友個別數據）
 
-錯誤碼：`NOT_PLAYING`、`NOT_DECISION_PHASE`（已結算，等老師開下一期）、`WEEK_MISMATCH`（已進下一期）、`INVALID_ORDER`、`INVALID_SHIPMENT`、`ROLE_TAKEN`、`GAME_STARTED`
+錯誤碼：`NO_QUESTION`、`NOT_FINISHED`（教練）、`NOT_PLAYING`、`NOT_DECISION_PHASE`（已結算，等老師開下一期）、`WEEK_MISMATCH`（已進下一期）、`INVALID_ORDER`、`INVALID_SHIPMENT`、`ROLE_TAKEN`、`GAME_STARTED`
 
 ## 老師（header：`Authorization: Bearer <teacherToken>`）
 
 | API | 說明 |
 | --- | --- |
-| `POST /api/class/create` `{ name, groups, totalWeeks?, pacing?, manualShipping?, secret? }` | 開班 → `{ joinCode, teacherToken, groups }`（不需 token） |
+| `POST /api/class/create` `{ name, groups, totalWeeks?, pacing?, manualShipping?, agentStyle?, coachMode?, secret? }` | 開班 → `{ joinCode, teacherToken, groups }`（不需 token） |
 | `GET /api/teacher/dashboard` | 全班即時數據：每組 `phase`、`allSubmitted`、四個角色的 `pendingOrder`、`view`、`records` |
-| `GET /api/teacher/dashboard?format=csv` | 下載全班紀錄 |
-| `POST /api/teacher/action` `{ action, gameId?, force? }` | `start`／`pause`／`resolve`／`nextWeek`；不給 gameId = 全班 |
+| `GET /api/teacher/dashboard?format=csv` | 下載全班紀錄（含 `coachEnabled`、`decisionMs`） |
+| `GET /api/teacher/dashboard?format=coach` | 下載 AI 教練提問、學生回答、回顧（含 `signal`、`promptVersion`、`model`） |
+| `POST /api/teacher/action` `{ action, gameId?, force? }` | `start`／`pause`／`resolve`／`nextWeek`／`end`／`deleteClass`；不給 gameId = 全班 |
+| `POST /api/teacher/action` `{ action: 'configure', agentStyle?, coachMode? }` | 改 AI 設定，只能在全班都還沒開始時 |
 
 `resolve` 回傳 `{ resolved: [組號], notReady: [{ groupNo, waitingFor: [角色] }] }`。
+
+## AI 教練（Coach Agent）怎麼運作
+
+1. **何時說話（程式判斷，不花錢）**：`src/engine/signals.js` 依序檢查四種行為訊號，沒有訊號就不問；上一期問過就休息一期。
+   - `SUPPLY_LINE_IGNORED` 在途貨物已是正常量兩倍以上，還連續兩期多訂
+   - `ORDER_SPIKE` 訂貨量突然超過前三期平均的兩倍
+   - `SHORTAGE_NO_REORDER` 連續欠貨，卻沒有多訂
+   - `TOO_FAST` 3 秒內就送出
+2. **說什麼（Claude）**：把玩家自己的數字和訊號交給 Claude，prompt 在 `prompts/coach.js`（有版本號 `COACH_PROMPT_VERSION`，改 prompt 要 +1）。
+3. **紅線（程式把關）**：`src/engine/redline.js` 擋掉給數字建議、「你應該」、「答案是」這類句子，且必須是問句。不合格重試一次，再不合格改用範本。
+4. **沒有 API key、逾時、額度用完**：自動改用範本提問，遊戲不受影響。資料庫 `model` 欄會記成 `template`。
+5. **回顧**：遊戲結束後引用學生自己寫過的回答，對照實際結果，最後一樣以問題收尾。
 
 ## 本機開發
 

@@ -1,5 +1,6 @@
 // GET /api/teacher/dashboard            （Authorization: Bearer <教師代碼>）
-// GET /api/teacher/dashboard?format=csv  下載全班所有期的紀錄
+// GET /api/teacher/dashboard?format=csv    下載全班所有期的紀錄（含決策耗時）
+// GET /api/teacher/dashboard?format=coach  下載 AI 教練的提問、學生回答、回顧（研究分析、rubric 評分用）
 // 老師看得到每一組、每個角色的完整數據，包含本期還沒結算的決策。
 import { route, bearerToken, check } from '../_lib/http.js';
 import { db } from '../_lib/supabase.js';
@@ -12,7 +13,7 @@ export default route(['GET'], async (req, res) => {
 
   const games = check(
     await sb.from('games')
-      .select('id, code, group_no, status, phase, current_week, submitted_roles')
+      .select('id, code, group_no, status, phase, current_week, submitted_roles, coach_enabled')
       .eq('class_id', cls.id)
       .order('group_no'),
   );
@@ -20,13 +21,17 @@ export default route(['GET'], async (req, res) => {
   // 每組分開查，避免 Supabase 單次查詢 1000 筆的上限
   const groups = await Promise.all(
     games.map(async (g) => {
-      const [gs, seats, records, pending] = await Promise.all([
+      const [gs, seats, records, pending, decisions, coach] = await Promise.all([
         sb.from('game_states').select('state').eq('game_id', g.id).single().then(check),
         sb.from('seats').select('role, nickname, controller, last_seen_at').eq('game_id', g.id).then(check),
         sb.from('round_records').select('*').eq('game_id', g.id).order('week').then(check),
         sb.from('orders').select('role, quantity, ship_qty').eq('game_id', g.id)
           .eq('week', g.current_week).then(check),
+        sb.from('orders').select('week, role, decision_ms').eq('game_id', g.id).then(check),
+        sb.from('coach_messages').select('week, role, kind, signal, content, prompt_version, model, created_at')
+          .eq('game_id', g.id).order('created_at').then(check),
       ]);
+      const msOf = (week, role) => decisions.find((d) => d.week === week && d.role === role)?.decision_ms ?? null;
       const humanRoles = seats.filter((s) => s.controller === 'human').map((s) => s.role);
       return {
         gameId: g.id,
@@ -35,6 +40,7 @@ export default route(['GET'], async (req, res) => {
         status: g.status,
         phase: g.phase,
         week: g.current_week,
+        coachEnabled: g.coach_enabled,
         // 這組所有真人都送出了沒（老師判斷能不能按結算）
         allSubmitted: humanRoles.every((r) => g.submitted_roles.includes(r)),
         roles: ROLES.map((role) => {
@@ -51,21 +57,33 @@ export default route(['GET'], async (req, res) => {
           };
         }),
         groupTotalCost: chainCost(gs.state),
-        records: records.map(toRecord),
+        records: records.map((r) => ({ ...toRecord(r), decisionMs: msOf(r.week, r.role) })),
+        coachMessages: coach.map((m) => ({
+          week: m.week, role: m.role, kind: m.kind, signal: m.signal, content: m.content,
+          promptVersion: m.prompt_version, model: m.model, createdAt: m.created_at,
+        })),
       };
     }),
   );
 
+  const sendCsv = (name, header, rows) => {
+    const lines = [header, ...rows].map((row) => row.map(csvCell).join(','));
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${name}-${cls.join_code}.csv"`);
+    return res.status(200).send('\uFEFF' + lines.join('\n')); // BOM 讓 Excel 正確顯示中文
+  };
+
   if (req.query?.format === 'csv') {
     const cols = ['week', 'role', 'beginInventory', 'received', 'incomingOrder', 'totalDemand',
-      'shipped', 'inventory', 'backlog', 'order', 'orderSource', 'weekCost', 'totalCost'];
-    const lines = [['group', ...cols].join(',')];
-    for (const g of groups) {
-      for (const r of g.records) lines.push([g.groupNo, ...cols.map((k) => r[k])].join(','));
-    }
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="beer-game-${cls.join_code}.csv"`);
-    return res.status(200).send('﻿' + lines.join('\n')); // BOM 讓 Excel 正確顯示中文
+      'shipped', 'inventory', 'backlog', 'order', 'orderSource', 'weekCost', 'totalCost', 'decisionMs'];
+    return sendCsv('beer-game', ['group', 'coachEnabled', ...cols],
+      groups.flatMap((g) => g.records.map((r) => [g.groupNo, g.coachEnabled, ...cols.map((k) => r[k])])));
+  }
+
+  if (req.query?.format === 'coach') {
+    const cols = ['week', 'role', 'kind', 'signal', 'content', 'promptVersion', 'model', 'createdAt'];
+    return sendCsv('beer-game-coach', ['group', ...cols],
+      groups.flatMap((g) => g.coachMessages.map((m) => [g.groupNo, ...cols.map((k) => m[k])])));
   }
 
   return {
@@ -78,7 +96,18 @@ export default route(['GET'], async (req, res) => {
       manualShipping: cls.config.manualShipping,
       demand: cls.config.demand,
       costs: { holding: cls.config.holdingCost, backlog: cls.config.backlogCost },
+      agentStyle: cls.config.agentStyle ?? 'typical',
+      coachMode: cls.config.coachMode ?? 'on',
+      // 還沒有任何一組開始時，才能改 AI 設定
+      canConfigure: groups.every((g) => g.status === 'waiting'),
     },
     groups,
   };
 });
+
+/** CSV 欄位：學生回答可能有逗號、引號、換行，要包起來 */
+function csvCell(v) {
+  if (v == null) return '';
+  const str = String(v);
+  return /[",\n\r]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+}

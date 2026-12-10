@@ -1,10 +1,12 @@
 // POST /api/class/create
 // 老師開班：建立班級 + N 個小組（每組一局）
-// body: { name, groups, totalWeeks?, pacing?, manualShipping?, secret? }
+// body: { name, groups, totalWeeks?, pacing?, manualShipping?, agentStyle?, coachMode?, secret? }
+//   agentStyle = AI 隊友風格 rational | typical | panic | passThrough（預設 typical）
+//   coachMode  = AI 教練 on | off | ab（ab = 單號組開、雙號組關，做對照實驗）
 import { route, readBody, HttpError, check } from '../_lib/http.js';
 import { db } from '../_lib/supabase.js';
 import { insertWithUniqueCode } from '../_lib/game.js';
-import { makeConfig, createInitialState } from '../../src/engine/index.js';
+import { makeConfig, createInitialState, coachEnabledFor } from '../../src/engine/index.js';
 
 export default route(['POST'], async (req) => {
   const body = readBody(req);
@@ -27,6 +29,8 @@ export default route(['POST'], async (req) => {
       pacing: body.pacing,
       manualShipping: body.manualShipping,
       demand: body.demand,
+      agentStyle: body.agentStyle,
+      coachMode: body.coachMode,
     });
   } catch (e) {
     throw new HttpError(400, 'BAD_CONFIG', e.message);
@@ -38,9 +42,9 @@ export default route(['POST'], async (req) => {
   for (let groupNo = 1; groupNo <= groups; groupNo++) {
     const game = await insertWithUniqueCode(
       'games',
-      { class_id: cls.id, group_no: groupNo },
+      { class_id: cls.id, group_no: groupNo, coach_enabled: coachEnabledFor(config.coachMode, groupNo) },
       'code',
-      'id, code',
+      'id, code, coach_enabled',
     );
     check(
       await db().from('game_states').insert({
@@ -49,7 +53,7 @@ export default route(['POST'], async (req) => {
         current_week: 1,
       }),
     );
-    created.push({ gameId: game.id, groupNo, code: game.code });
+    created.push({ gameId: game.id, groupNo, code: game.code, coachEnabled: game.coach_enabled });
   }
 
   return {
@@ -57,7 +61,10 @@ export default route(['POST'], async (req) => {
     name: cls.name,
     joinCode: cls.join_code, // 給學生的班級代碼
     teacherToken: cls.teacher_token, // 老師進後台的唯一憑證，前端務必提醒老師存好
-    config: { totalWeeks: config.totalWeeks, pacing: config.pacing, manualShipping: config.manualShipping },
+    config: {
+      totalWeeks: config.totalWeeks, pacing: config.pacing, manualShipping: config.manualShipping,
+      agentStyle: config.agentStyle, coachMode: config.coachMode,
+    },
     groups: created,
   };
 });

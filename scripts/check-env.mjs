@@ -131,4 +131,15 @@ const { error: rpcErr } = await sb.rpc('advance_game', {
 if (rpcErr) fail(`找不到結算用的資料庫函式（${rpcErr.message}）`, 'SQL 可能只執行了一部分，請重新執行整份 0001_init.sql');
 else pass('資料庫函式 advance_game 可以呼叫');
 
+// ── 4. AI 功能（0002）──────────────────────────────────
+const { error: coachErr } = await sb.from('coach_messages').select('*', { count: 'exact', head: true });
+if (coachErr) fail(`還沒有 AI 教練的資料表（${coachErr.message}）`, '到 Supabase SQL Editor 執行 supabase/migrations/0002_ai_agents.sql');
+else pass('AI 教練資料表 coach_messages 已建立');
+
+const ak = env.ANTHROPIC_API_KEY;
+if (!ak) console.log('・沒有設定 ANTHROPIC_API_KEY：AI 教練會用內建範本提問（遊戲照常運作）');
+else if (!ak.startsWith('sk-ant-')) fail('ANTHROPIC_API_KEY 格式不像 Claude 的金鑰', '應該是 sk-ant- 開頭，從 Claude Console → API Keys 複製');
+else pass(`ANTHROPIC_API_KEY 已設定（${mask(ak)}）`);
+if (env.VITE_ANTHROPIC_API_KEY) fail('發現 VITE_ANTHROPIC_API_KEY！', '加了 VITE_ 會被打包進瀏覽器、任何人都看得到。請刪掉這行，並到 Claude Console 撤銷這把金鑰');
+
 if (!process.exitCode) console.log('\n🎉 設定都正確！如果 vercel dev 還是 500，把那個視窗的錯誤貼給 Claude。');

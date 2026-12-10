@@ -8,20 +8,23 @@
 //   'nextWeek' 開啟下一期 → 學生回到決策輸入頁
 //   'end'      提前結束遊戲（學生不能再送出，但資料都還在，可以下載 CSV）
 //   'deleteClass' 永久刪除整個班級的所有資料，body 要帶 confirm: 班級代碼（防止誤刪）
+//   'configure' 設定 AI：{ agentStyle?, coachMode? }。只能在全班都還沒開始時改，
+//              避免同一局前後用不同設定，造成研究資料不可比較
 import { route, readBody, bearerToken, HttpError, check, isUuid } from '../_lib/http.js';
 import { db } from '../_lib/supabase.js';
-import { getClassByTeacherToken, tryAdvance } from '../_lib/game.js';
+import { getClassByTeacherToken, getGameState, tryAdvance } from '../_lib/game.js';
+import { makeConfig, coachEnabledFor } from '../../src/engine/index.js';
 
 export default route(['POST'], async (req) => {
   const cls = await getClassByTeacherToken(bearerToken(req));
-  const { action, gameId, force = false, confirm } = readBody(req);
+  const { action, gameId, force = false, confirm, agentStyle, coachMode } = readBody(req);
   const sb = db();
   const now = () => new Date().toISOString();
 
   if (gameId != null && !isUuid(gameId)) throw new HttpError(404, 'GAME_NOT_FOUND', '這個班沒有這一組');
 
   // 確認 gameId 屬於這個班，避免老師 A 操作到老師 B 的組
-  let query = sb.from('games').select('id, group_no').eq('class_id', cls.id);
+  let query = sb.from('games').select('id, group_no, status').eq('class_id', cls.id);
   if (gameId) query = query.eq('id', String(gameId));
   const targets = check(await query);
   if (gameId && targets.length === 0) throw new HttpError(404, 'GAME_NOT_FOUND', '這個班沒有這一組');
@@ -79,6 +82,26 @@ export default route(['POST'], async (req) => {
       // 刪除班級；組別、座位、決策、每期紀錄都設了 on delete cascade，會一起刪掉
       check(await sb.from('classes').delete().eq('id', cls.id));
       return { ok: true, deleted: true };
+    }
+    case 'configure': {
+      if (gameId) throw new HttpError(400, 'BAD_REQUEST', 'AI 設定只能針對整個班級');
+      if (targets.some((g) => g.status !== 'waiting')) {
+        throw new HttpError(409, 'ALREADY_STARTED', '遊戲開始後就不能改 AI 設定');
+      }
+      let config;
+      try {
+        config = makeConfig({ ...cls.config, agentStyle: agentStyle ?? cls.config.agentStyle, coachMode: coachMode ?? cls.config.coachMode });
+      } catch (e) {
+        throw new HttpError(400, 'BAD_CONFIG', e.message);
+      }
+      check(await sb.from('classes').update({ config }).eq('id', cls.id));
+      for (const g of targets) {
+        const gs = await getGameState(g.id);
+        const state = { ...gs.state, config: { ...gs.state.config, agentStyle: config.agentStyle, coachMode: config.coachMode } };
+        check(await sb.from('game_states').update({ state }).eq('game_id', g.id));
+        check(await sb.from('games').update({ coach_enabled: coachEnabledFor(config.coachMode, g.group_no), updated_at: now() }).eq('id', g.id));
+      }
+      return { ok: true, agentStyle: config.agentStyle, coachMode: config.coachMode };
     }
     default:
       throw new HttpError(400, 'BAD_REQUEST', `未知的 action：${action}`);

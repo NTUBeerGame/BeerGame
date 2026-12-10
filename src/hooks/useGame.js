@@ -2,7 +2,7 @@
 //
 //   const { model, error, loading, submitting, submitDecision } = useGame(token);
 //   model 的欄位和 GameView 原本的 state 同名（見 src/lib/adapters.js 的 toGameViewModel）
-//   await submitDecision({ order: 8, ship: 4 })
+//   await submitDecision({ order: 8, ship: 4, decisionMs: 15000 })
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 import { subscribeGame } from '../lib/realtime.js';
@@ -41,11 +41,11 @@ export function useGame(token) {
   }, [gameId, refresh]);
 
   const submitDecision = useCallback(
-    async ({ order, ship }) => {
+    async ({ order, ship, decisionMs }) => {
       if (!raw) return;
       setSubmitting(true);
       try {
-        await api.submitDecision(token, { week: raw.game.week, order, ship });
+        await api.submitDecision(token, { week: raw.game.week, order, ship, decisionMs });
         await refresh();
       } catch (e) {
         if (e.code === 'WEEK_MISMATCH' || e.code === 'NOT_DECISION_PHASE') await refresh();

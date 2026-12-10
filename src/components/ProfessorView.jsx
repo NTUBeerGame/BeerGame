@@ -3,11 +3,12 @@ import './ProfessorView.css';
 import { useProfessor } from '../hooks/useProfessor.js';
 import { ROLE_INFO } from '../lib/adapters.js';
 import ClassAdminPanel from './ClassAdminPanel.jsx';
+import AiSettingsPanel from './AiSettingsPanel.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 
 export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
   const { t, getRoleName } = useLanguage();
-  const { model, error, loading, busy, start, pause, resolve, nextWeek, end, deleteClass, downloadCsv } = useProfessor(teacherToken);
+  const { model, error, loading, busy, start, pause, resolve, nextWeek, end, configure, deleteClass, downloadCsv } = useProfessor(teacherToken);
   const [selectedView, setSelectedView] = useState('overview');
   const [notReady, setNotReady] = useState(null);
   const [message, setMessage] = useState('');
@@ -327,6 +328,13 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
           </div>
         </div>
       )}
+
+      <AiSettingsPanel
+        model={model}
+        busy={busy}
+        onSave={configure}
+        onDownloadCoach={() => act(() => downloadCsv('coach'))}
+      />
 
       <ClassAdminPanel
         joinCode={model.joinCode}

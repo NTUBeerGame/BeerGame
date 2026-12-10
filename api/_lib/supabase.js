@@ -10,7 +10,10 @@ let client;
  * 本機開發時 vercel dev 不一定會把 .env.local 傳給 API，所以自己讀一次。
  * 線上（Vercel）不會有這些檔案（已被 .gitignore 排除），會直接用 Vercel 後台設定的環境變數。
  */
-function loadLocalEnvFiles() {
+let localEnvLoaded = false;
+export function readLocalEnv() {
+  if (localEnvLoaded) return;
+  localEnvLoaded = true;
   for (const name of ['.env.local', '.env']) {
     const file = join(process.cwd(), name);
     if (!existsSync(file)) continue;
@@ -25,7 +28,7 @@ function loadLocalEnvFiles() {
 
 export function db() {
   if (!client) {
-    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) loadLocalEnvFiles();
+    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) readLocalEnv();
     const url = process.env.SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!url || !key) {

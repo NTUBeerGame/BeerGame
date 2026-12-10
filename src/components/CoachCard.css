@@ -1,0 +1,76 @@
+/* AI 教練卡片：沿用 App.css 的深色主題變數，用藍綠色和遊戲本身的琥珀色區隔 */
+.coach-card {
+  margin-top: 1.25rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid rgba(45, 212, 191, 0.45);
+  border-left: 4px solid #2dd4bf;
+  border-radius: 10px;
+  background: rgba(45, 212, 191, 0.07);
+  text-align: left;
+}
+
+.coach-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.coach-icon { font-size: 1.2rem; }
+
+.coach-title {
+  font-weight: 700;
+  color: #5eead4;
+  letter-spacing: 0.02em;
+}
+
+.coach-question {
+  margin: 0 0 0.75rem;
+  color: var(--text);
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+
+.coach-form { display: flex; flex-direction: column; gap: 0.5rem; }
+
+.coach-hint { font-size: 0.85rem; color: var(--text-muted); }
+
+.coach-form textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 3.2rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.coach-form textarea:focus { outline: 2px solid #2dd4bf; outline-offset: 1px; }
+
+.coach-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.coach-actions button {
+  padding: 0.45rem 1.1rem;
+  border-radius: 8px;
+  border: none;
+  background: #14b8a6;
+  color: #042f2e;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.coach-actions button:disabled { opacity: 0.55; cursor: default; }
+
+.coach-saved { font-size: 0.85rem; color: #5eead4; }
+
+.coach-error { font-size: 0.85rem; color: var(--danger); }
+
+.coach-loading { margin: 0; color: var(--text-muted); font-style: italic; }

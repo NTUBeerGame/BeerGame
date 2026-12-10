@@ -15,6 +15,7 @@ import getState from '../api/game/state.js';
 import order from '../api/game/order.js';
 import dashboard from '../api/teacher/dashboard.js';
 import action from '../api/teacher/action.js';
+import coach from '../api/coach.js';
 
 let pg;
 
@@ -22,9 +23,11 @@ before(async () => {
   pg = new PGlite();
   // Supabase 內建的角色和 publication，本機要自己建
   await pg.exec('create role anon; create role authenticated; create role service_role; create publication supabase_realtime;');
-  const sql = readFileSync(new URL('../supabase/migrations/0001_init.sql', import.meta.url), 'utf8')
-    .replace('create extension if not exists pgcrypto;', '');
-  await pg.exec(sql);
+  for (const file of ['0001_init.sql', '0002_ai_agents.sql']) {
+    const sql = readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8')
+      .replace('create extension if not exists pgcrypto;', '');
+    await pg.exec(sql);
+  }
   setDbForTesting(fakeSupabase(pg));
 });
 
@@ -263,5 +266,185 @@ test('老師結束遊戲、刪除班級資料', async () => {
     const col = t === 'games' ? 'id' : 'game_id';
     const { rows } = await pg.query(`select count(*)::int as n from ${t} where ${col} = any($1)`, [gameIds]);
     assert.equal(rows[0].n, 0, `${t} 應該清空`);
+  }
+});
+
+// ───────────────────────── AI Agent ─────────────────────────
+
+test('AI 設定：開班選 AI 隊友風格與 A/B 分組，開始前可改、開始後鎖住', async () => {
+  fails(await call(createClass, { method: 'POST', body: { name: 'x', groups: 1, agentStyle: 'genius' } }), 400, 'BAD_CONFIG');
+  const cls = ok(await call(createClass, {
+    method: 'POST', body: { name: 'A/B 實驗', groups: 4, totalWeeks: 3, agentStyle: 'panic', coachMode: 'ab' },
+  }));
+  assert.equal(cls.config.agentStyle, 'panic');
+  assert.deepEqual(cls.groups.map((g) => g.coachEnabled), [true, false, true, false]);
+  const T = cls.teacherToken;
+
+  let dash = ok(await call(dashboard, { token: T }));
+  assert.equal(dash.class.agentStyle, 'panic');
+  assert.equal(dash.class.canConfigure, true);
+
+  const r = ok(await call(action, { method: 'POST', token: T, body: { action: 'configure', agentStyle: 'rational', coachMode: 'off' } }));
+  assert.deepEqual(r, { ok: true, agentStyle: 'rational', coachMode: 'off' });
+  dash = ok(await call(dashboard, { token: T }));
+  assert.deepEqual(dash.groups.map((g) => g.coachEnabled), [false, false, false, false]);
+  fails(await call(action, { method: 'POST', token: T, body: { action: 'configure', coachMode: 'maybe' } }), 400, 'BAD_CONFIG');
+
+  ok(await call(action, { method: 'POST', token: T, body: { action: 'start' } }));
+  fails(await call(action, { method: 'POST', token: T, body: { action: 'configure', coachMode: 'on' } }), 409, 'ALREADY_STARTED');
+  assert.equal(ok(await call(dashboard, { token: T })).class.canConfigure, false);
+});
+
+/** 開一班、一位零售商入座、開始；回傳老師與學生 token */
+async function setupCoachGame(extra = {}) {
+  const cls = ok(await call(createClass, { method: 'POST', body: { name: 'Coach', groups: 2, totalWeeks: 6, coachMode: 'ab', ...extra } }));
+  const lb = ok(await call(lobby, { query: { code: cls.joinCode } }));
+  const A = ok(await call(join, { method: 'POST', body: { gameId: lb.groups[0].gameId, role: 'retailer', nickname: '小明' } }));
+  const B = ok(await call(join, { method: 'POST', body: { gameId: lb.groups[1].gameId, role: 'retailer', nickname: '小華' } }));
+  ok(await call(action, { method: 'POST', token: cls.teacherToken, body: { action: 'start' } }));
+  return { T: cls.teacherToken, A: A.token, B: B.token };
+}
+const playWeek = async (T, token, week, decisionMs) => {
+  ok(await call(order, { method: 'POST', token, body: { week, order: 4, ship: 4, decisionMs } }));
+  ok(await call(action, { method: 'POST', token: T, body: { action: 'resolve', force: true } }));
+};
+const askCoach = (token, body) => call(coach, { method: 'POST', token, body });
+
+test('Coach：沒有 API key 時用範本提問；有訊號才問、隔一期才再問、回答可修改、結束後回顧', async () => {
+  const saved = process.env.ANTHROPIC_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
+  try {
+    const { T, A, B } = await setupCoachGame();
+
+    // 結算前問：還沒有任何一期結果
+    assert.equal(ok(await askCoach(A, { action: 'question' })).question, null);
+
+    // 第 1 期 1 秒就送出 → 「作答太快」訊號
+    ok(await call(order, { method: 'POST', token: B, body: { week: 1, order: 4, ship: 4, decisionMs: 900 } }));
+    await playWeek(T, A, 1, 1000);
+    const q1 = ok(await askCoach(A, { action: 'question' }));
+    assert.equal(q1.enabled, true);
+    assert.equal(q1.week, 1);
+    assert.equal(q1.question.signal, 'TOO_FAST');
+    assert.match(q1.question.content, /[？?]$/);
+    assert.equal(q1.answer, null);
+    // 重複呼叫拿到同一題，不會重新生成
+    assert.deepEqual(ok(await askCoach(A, { action: 'question' })).question, q1.question);
+
+    // 對照組（雙號組）沒有教練
+    assert.deepEqual(ok(await askCoach(B, { action: 'question' })), { enabled: false, question: null });
+
+    // 回答、修改回答
+    fails(await askCoach(A, { action: 'answer', week: 1, text: '  ' }), 400, 'BAD_REQUEST');
+    fails(await askCoach(A, { action: 'answer', week: 3, text: '嗯' }), 404, 'NO_QUESTION');
+    ok(await askCoach(A, { action: 'answer', week: 1, text: '我覺得一直訂 4 箱就夠了' }));
+    ok(await askCoach(A, { action: 'answer', week: 1, text: '我想維持跟需求一樣的量' }));
+    assert.equal(ok(await askCoach(A, { action: 'question' })).answer, '我想維持跟需求一樣的量');
+
+    // 第 2 期又很快，但上一期剛問過 → 休息一期
+    ok(await call(action, { method: 'POST', token: T, body: { action: 'nextWeek' } }));
+    await playWeek(T, A, 2, 800);
+    const q2 = ok(await askCoach(A, { action: 'question' }));
+    assert.equal(q2.week, 2);
+    assert.equal(q2.question, null);
+
+    // 結束前不能拿回顧
+    fails(await askCoach(A, { action: 'debrief' }), 409, 'NOT_FINISHED');
+    ok(await call(action, { method: 'POST', token: T, body: { action: 'end' } }));
+    const d = ok(await askCoach(A, { action: 'debrief' }));
+    assert.match(d.debrief, /我想維持跟需求一樣的量/); // 回顧引用學生自己說過的話
+    assert.equal(ok(await askCoach(A, { action: 'debrief' })).debrief, d.debrief);
+
+    // 老師後台：決策耗時、教練對話、CSV
+    const dash = ok(await call(dashboard, { token: T }));
+    const g1 = dash.groups[0];
+    assert.equal(g1.records.find((r) => r.week === 1 && r.role === 'retailer').decisionMs, 1000);
+    assert.equal(g1.records.find((r) => r.week === 1 && r.role === 'wholesaler').decisionMs, null); // AI 隊友
+    assert.deepEqual(g1.coachMessages.map((m) => m.kind), ['question', 'answer', 'debrief']);
+    assert.equal(g1.coachMessages[0].model, 'template');
+    assert.equal(g1.coachMessages[0].promptVersion, 'coach-v2');
+
+    const csv = await call(dashboard, { token: T, query: { format: 'coach' } });
+    assert.match(csv.headers['content-disposition'], /beer-game-coach-/);
+    assert.match(csv.body, /TOO_FAST/);
+    const records = await call(dashboard, { token: T, query: { format: 'csv' } });
+    assert.match(records.body.split('\n')[0], /coachEnabled.*decisionMs$/);
+  } finally {
+    if (saved !== undefined) process.env.ANTHROPIC_API_KEY = saved;
+  }
+});
+
+test('Coach：Claude 回答違反紅線就重試，兩次都違反改用範本', async () => {
+  const saved = { key: process.env.ANTHROPIC_API_KEY, fetch: globalThis.fetch };
+  process.env.ANTHROPIC_API_KEY = 'test-key';
+  const calls = [];
+  let replies = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url, body: JSON.parse(init.body), headers: init.headers });
+    const text = replies.shift();
+    return { ok: true, json: async () => ({ content: [{ type: 'text', text }] }) };
+  };
+  try {
+    // 第一組：第一次給建議（違規），第二次是合格的問句
+    let g = await setupCoachGame({ coachMode: 'on' });
+    replies = ['{"question":"建議你下期訂 4 箱就好。"}', '{"question":"你只花了 1 秒就決定訂 4 箱，當時你看了哪些數字？"}'];
+    await playWeek(g.T, g.A, 1, 1000);
+    let q = ok(await askCoach(g.A, { action: 'question' }));
+    assert.equal(q.question.content, '你只花了 1 秒就決定訂 4 箱，當時你看了哪些數字？');
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].url, 'https://api.anthropic.com/v1/messages');
+    assert.equal(calls[0].headers['x-api-key'], 'test-key');
+    assert.equal(calls[0].body.model, 'claude-sonnet-5-5');
+    assert.match(calls[0].body.messages[0].content, /決策時間過短/);
+    let dash = ok(await call(dashboard, { token: g.T }));
+    assert.equal(dash.groups[0].coachMessages[0].model, 'claude-sonnet-5-5');
+
+    // 第二組：兩次都違規 → 範本
+    calls.length = 0;
+    g = await setupCoachGame({ coachMode: 'on' });
+    replies = ['你應該少訂一點。', '答案是 4 箱。'];
+    await playWeek(g.T, g.A, 1, 1000);
+    q = ok(await askCoach(g.A, { action: 'question' }));
+    assert.equal(calls.length, 2);
+    assert.equal(q.question.signal, 'TOO_FAST');
+    dash = ok(await call(dashboard, { token: g.T }));
+    assert.equal(dash.groups[0].coachMessages[0].model, 'template');
+  } finally {
+    globalThis.fetch = saved.fetch;
+    if (saved.key === undefined) delete process.env.ANTHROPIC_API_KEY;
+    else process.env.ANTHROPIC_API_KEY = saved.key;
+  }
+});
+
+test('AI 隊友：沒人坐的角色依班級設定的風格下單', async () => {
+  const cls = ok(await call(createClass, { method: 'POST', body: { name: '恐慌', groups: 1, totalWeeks: 10, agentStyle: 'panic' } }));
+  const T = cls.teacherToken;
+  ok(await call(action, { method: 'POST', token: T, body: { action: 'start' } }));
+  for (let w = 1; w <= 10; w++) {
+    ok(await call(action, { method: 'POST', token: T, body: { action: 'resolve' } }));
+    if (w < 10) ok(await call(action, { method: 'POST', token: T, body: { action: 'nextWeek' } }));
+  }
+  const dash = ok(await call(dashboard, { token: T }));
+  const orders = dash.groups[0].records.filter((r) => r.role === 'retailer').map((r) => r.order);
+  assert.equal(orders.length, 10);
+  assert.equal(orders.slice(0, 4).every((q) => q === 4), true); // 需求穩定時不亂訂
+  assert.ok(Math.max(...orders) > 8, `需求跳升後恐慌型會超量訂貨：${orders}`);
+  assert.equal(dash.groups[0].records[0].orderSource, 'auto');
+});
+
+test('Coach：英文介面用英文出題與回顧', async () => {
+  const saved = process.env.ANTHROPIC_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
+  try {
+    const { T, A } = await setupCoachGame({ coachMode: 'on' });
+    await playWeek(T, A, 1, 1000);
+    const q = ok(await askCoach(A, { action: 'question', lang: 'en' }));
+    assert.match(q.question.content, /seconds.*\?$/);
+    ok(await askCoach(A, { action: 'answer', week: 1, text: 'I just matched demand' }));
+    ok(await call(action, { method: 'POST', token: T, body: { action: 'end' } }));
+    const d = ok(await askCoach(A, { action: 'debrief', lang: 'en' }));
+    assert.match(d.debrief, /you told me: "I just matched demand"/);
+  } finally {
+    if (saved !== undefined) process.env.ANTHROPIC_API_KEY = saved;
   }
 });

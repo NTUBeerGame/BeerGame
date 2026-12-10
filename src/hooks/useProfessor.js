@@ -67,8 +67,11 @@ export function useProfessor(teacherToken) {
     resolve: (opts) => run('resolve', opts),
     nextWeek: (opts) => run('nextWeek', opts),
     end: () => run('end'),
+    /** AI 設定：{ agentStyle?, coachMode? }，只能在開始前改 */
+    configure: (opts) => run('configure', opts),
     // 刪除後教師代碼就失效了，所以不再重新讀取主控台
     deleteClass: (joinCode) => api.teacherAction(teacherToken, 'deleteClass', { confirm: joinCode }),
-    downloadCsv: () => api.downloadCsv(teacherToken),
+    /** @param {'csv' | 'coach'} [format] */
+    downloadCsv: (format) => api.downloadCsv(teacherToken, format),
   };
 }

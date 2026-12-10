@@ -48,6 +48,7 @@ export function toGameViewModel(s) {
     myRole: s.seat.role,
     roleInfo: ROLE_INFO[s.seat.role],
     groupNo: s.game.groupNo,
+    coachEnabled: s.game.coachEnabled ?? false, // 這組有沒有 AI 教練
 
     // Phase 1 決策畫面
     inventory: v.beginInventory, // 期初存貨
@@ -116,11 +117,14 @@ export function toProfessorModel(d) {
   const groups = d.groups.map((g) => ({
     id: g.gameId,
     label: `第 ${g.groupNo} 組`,
+    groupNo: g.groupNo,
     code: g.code,
     status: g.status,
     phase: g.phase,
     week: displayWeek(g),
     allSubmitted: g.allSubmitted,
+    coachEnabled: g.coachEnabled ?? false,
+    coachMessages: g.coachMessages ?? [],
     submittedCount: g.roles.filter((r) => r.submitted).length,
     humanCount: g.roles.filter((r) => r.controller === 'human').length,
     groupPenalty: neg(g.groupTotalCost),
@@ -149,6 +153,9 @@ export function toProfessorModel(d) {
     totalWeeks: d.class.totalWeeks,
     pacing: d.class.pacing,
     manualShipping: d.class.manualShipping,
+    agentStyle: d.class.agentStyle ?? 'typical', // AI 隊友風格
+    coachMode: d.class.coachMode ?? 'on', // AI 教練 on / off / ab
+    canConfigure: d.class.canConfigure ?? false, // 還沒開始才能改 AI 設定
     holdingCost: holding,
     backlogCost,
     // 全班進程：有任何一組還在決策就算「決策中」

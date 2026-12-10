@@ -29,28 +29,38 @@ export const api = {
   join: (p) => request('game/join', { method: 'POST', body: p }),
   leave: (token) => request('game/leave', { method: 'POST', token }),
   getState: (token) => request('game/state', { token }),
-  /** @param {{ week: number, order: number, ship?: number }} p */
+  /** @param {{ week: number, order: number, ship?: number, decisionMs?: number }} p */
   submitDecision: (token, p) => request('game/order', { method: 'POST', token, body: p }),
 
+  /**
+   * AI 教練
+   * @param {'question' | 'answer' | 'debrief'} action
+   * @param {{ week?: number, text?: string }} [p]
+   */
+  coach: (token, action, p = {}) => request('coach', { method: 'POST', token, body: { action, ...p } }),
+
   // ── 老師 ──
-  /** @param {{ name: string, groups: number, totalWeeks?: number, pacing?: 'teacher'|'auto', manualShipping?: boolean, secret?: string }} p */
+  /** @param {{ name: string, groups: number, totalWeeks?: number, pacing?: 'teacher'|'auto', manualShipping?: boolean, agentStyle?: string, coachMode?: 'on'|'off'|'ab', secret?: string }} p */
   createClass: (p) => request('class/create', { method: 'POST', body: p }),
   getDashboard: (teacherToken) => request('teacher/dashboard', { token: teacherToken }),
   /**
-   * @param {'start' | 'pause' | 'resolve' | 'nextWeek'} action
-   * @param {{ gameId?: string, force?: boolean }} [opts]
+   * @param {'start' | 'pause' | 'resolve' | 'nextWeek' | 'end' | 'deleteClass' | 'configure'} action
+   * @param {{ gameId?: string, force?: boolean, confirm?: string, agentStyle?: string, coachMode?: string }} [opts]
    */
   teacherAction: (teacherToken, action, opts = {}) =>
     request('teacher/action', { method: 'POST', token: teacherToken, body: { action, ...opts } }),
 
-  /** 下載全班 CSV */
-  async downloadCsv(teacherToken) {
-    const res = await fetch('/api/teacher/dashboard?format=csv', {
+  /**
+   * 下載全班 CSV
+   * @param {'csv' | 'coach'} [format] csv = 每期紀錄；coach = AI 教練對話
+   */
+  async downloadCsv(teacherToken, format = 'csv') {
+    const res = await fetch(`/api/teacher/dashboard?format=${format}`, {
       headers: { Authorization: `Bearer ${teacherToken}` },
     });
     if (!res.ok) throw new ApiError(res.status, 'DOWNLOAD_FAILED');
     const url = URL.createObjectURL(await res.blob());
-    const a = Object.assign(document.createElement('a'), { href: url, download: 'beer-game.csv' });
+    const a = Object.assign(document.createElement('a'), { href: url, download: format === 'coach' ? 'beer-game-coach.csv' : 'beer-game.csv' });
     a.click();
     URL.revokeObjectURL(url);
   },

@@ -3,6 +3,7 @@ import './GameView.css';
 import { useGame } from '../hooks/useGame.js';
 import { MAX_ORDER } from '../engine/config.js';
 import { useLanguage } from '../context/LanguageContext.jsx';
+import CoachCard from './CoachCard.jsx';
 
 export default function GameView({ token, onExitGame, onSeatLost }) {
   const { t, getRoleName } = useLanguage();
@@ -89,6 +90,9 @@ export default function GameView({ token, onExitGame, onSeatLost }) {
               <div className="stat-text-row">{t('delayPenaltyLabel', lastSummary.delayPenalty)}</div>
             </div>
           </div>
+
+          {/* AI 教練：有值得反思的行為才會出現；遊戲結束後顯示回顧；這組沒開教練就不顯示 */}
+          <CoachCard token={token} week={lastSummary.week} finished={finished} enabled={model.coachEnabled} />
         </div>
       )}
 
@@ -167,11 +171,13 @@ export default function GameView({ token, onExitGame, onSeatLost }) {
 
 function DecisionForm({ model, paused, submitting, onSubmit }) {
   const { t } = useLanguage();
-  const { manualShipping, availableStock } = model;
+  const { manualShipping, maxShip } = model;
   const [orderInput, setOrderInput] = useState(model.submittedOrder ?? '');
   const [shipInput, setShipInput] = useState(model.submittedShip ?? '');
   const [editing, setEditing] = useState(!model.hasSubmitted);
   const [errorMsg, setErrorMsg] = useState('');
+  // 決策耗時：從這一期表單出現開始算（AI 教練判斷「作答太快」、研究分析用）
+  const [shownAt] = useState(() => Date.now());
 
   const locked = !editing || paused || submitting;
   const canSubmit = orderInput !== '' && (!manualShipping || shipInput !== '');
@@ -183,12 +189,13 @@ function DecisionForm({ model, paused, submitting, onSubmit }) {
     if (!Number.isInteger(order) || order < 0 || order > MAX_ORDER) {
       return setErrorMsg(t('errOrderRange', MAX_ORDER));
     }
-    if (manualShipping && (!Number.isInteger(ship) || ship < 0 || ship > availableStock)) {
-      return setErrorMsg(t('errShipRange', availableStock));
+    // 上限和後端一致：不能超過存貨，也不能超過下游需求（maxShip 取兩者較小）
+    if (manualShipping && (!Number.isInteger(ship) || ship < 0 || ship > maxShip)) {
+      return setErrorMsg(t('errShipRange', maxShip));
     }
     setErrorMsg('');
     try {
-      await onSubmit({ order, ship: manualShipping ? ship : undefined });
+      await onSubmit({ order, ship: manualShipping ? ship : undefined, decisionMs: Date.now() - shownAt });
       setEditing(false);
     } catch (err) {
       setErrorMsg(err.message);
@@ -208,7 +215,7 @@ function DecisionForm({ model, paused, submitting, onSubmit }) {
               type="number"
               inputMode="numeric"
               min="0"
-              max={availableStock}
+              max={maxShip}
               value={shipInput}
               disabled={locked}
               onChange={(e) => setShipInput(e.target.value)}

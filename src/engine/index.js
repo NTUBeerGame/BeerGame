@@ -1,4 +1,4 @@
-export { ROLES, ROLE_LABELS, MAX_ORDER, makeConfig, makeStepDemand } from './config.js';
+export { ROLES, ROLE_LABELS, MAX_ORDER, AGENT_STYLE_IDS, COACH_MODES, coachEnabledFor, makeConfig, makeStepDemand } from './config.js';
 export {
   EngineError,
   createInitialState,
@@ -8,4 +8,6 @@ export {
   chainCost,
   chainLastWeekCost,
 } from './engine.js';
-export { policies, autoOrder, simulate } from './policies.js';
+export { policies, autoOrder, agentOrder, sterman, supplyLine, netInventory, AGENT_STYLES, simulate } from './policies.js';
+export { detectSignal, SIGNALS } from './signals.js';
+export { violatesRedLine } from './redline.js';

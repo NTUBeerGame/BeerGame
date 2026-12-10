@@ -10,6 +10,16 @@ export const ROLE_LABELS = {
   factory: '工廠',
 };
 
+export const AGENT_STYLE_IDS = ['rational', 'typical', 'panic', 'passThrough'];
+export const COACH_MODES = ['on', 'off', 'ab'];
+
+/** A/B 模式下，哪些組啟用 Coach：單號組啟用、雙號組當對照組 */
+export function coachEnabledFor(coachMode, groupNo) {
+  if (coachMode === 'on') return true;
+  if (coachMode === 'off') return false;
+  return groupNo % 2 === 1;
+}
+
 /** 單次下單上限，防止誤輸入 99999 讓整局爆掉 */
 export const MAX_ORDER = 999;
 
@@ -45,6 +55,8 @@ export function makeConfig(overrides = {}) {
     backlogCost: overrides.backlogCost ?? 2, // 每箱欠貨每期失分
     manualShipping: overrides.manualShipping ?? true,
     pacing: overrides.pacing ?? 'teacher',
+    agentStyle: overrides.agentStyle ?? 'typical', // AI 隊友（Player Agent）的性格
+    coachMode: overrides.coachMode ?? 'on', // 'on' 全班啟用 Coach、'off' 全部關閉、'ab' 單號組啟用（A/B 比較）
     demand: overrides.demand ?? makeStepDemand({ weeks: totalWeeks }),
   };
   validateConfig(config);
@@ -64,6 +76,8 @@ function validateConfig(c) {
   if (!(c.holdingCost >= 0) || !(c.backlogCost >= 0)) throw new Error('成本不可為負');
   if (typeof c.manualShipping !== 'boolean') throw new Error('manualShipping 必須是 true / false');
   if (!['teacher', 'auto'].includes(c.pacing)) throw new Error("pacing 必須是 'teacher' 或 'auto'");
+  if (!AGENT_STYLE_IDS.includes(c.agentStyle)) throw new Error(`agentStyle 必須是 ${AGENT_STYLE_IDS.join('／')}`);
+  if (!COACH_MODES.includes(c.coachMode)) throw new Error(`coachMode 必須是 ${COACH_MODES.join('／')}`);
   if (!Array.isArray(c.demand) || c.demand.length === 0 || !c.demand.every(isNonNegInt)) {
     throw new Error('demand 必須是非負整數陣列');
   }
@@ -80,5 +94,7 @@ function validateConfig(c) {
  * @property {number} backlogCost
  * @property {boolean} manualShipping
  * @property {'teacher' | 'auto'} pacing
+ * @property {'rational' | 'typical' | 'panic' | 'passThrough'} agentStyle
+ * @property {'on' | 'off' | 'ab'} coachMode
  * @property {number[]} demand
  */

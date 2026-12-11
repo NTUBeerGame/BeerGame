@@ -448,3 +448,21 @@ test('Coach：英文介面用英文出題與回顧', async () => {
     if (saved !== undefined) process.env.ANTHROPIC_API_KEY = saved;
   }
 });
+
+test('教授主控台：累計存貨失分＋累計欠貨失分 = 累計總失分', async () => {
+  const { toProfessorModel } = await import('../src/lib/adapters.js');
+  const cls = ok(await call(createClass, { method: 'POST', body: { name: '累計', groups: 2, totalWeeks: 8 } }));
+  const T = cls.teacherToken;
+  ok(await call(action, { method: 'POST', token: T, body: { action: 'start' } }));
+  for (let w = 1; w <= 7; w++) {
+    ok(await call(action, { method: 'POST', token: T, body: { action: 'resolve' } }));
+    ok(await call(action, { method: 'POST', token: T, body: { action: 'nextWeek' } }));
+  }
+  const model = toProfessorModel(ok(await call(dashboard, { token: T })));
+  for (const g of model.groups) {
+    const inv = g.roleStatuses.reduce((a, r) => a + r.cumulativeInvPenalty, 0);
+    const delay = g.roleStatuses.reduce((a, r) => a + r.cumulativeDelayPenalty, 0);
+    assert.equal(inv + delay, g.groupPenalty);
+    for (const r of g.roleStatuses) assert.equal(r.cumulativeInvPenalty + r.cumulativeDelayPenalty, r.myPenalty);
+  }
+});

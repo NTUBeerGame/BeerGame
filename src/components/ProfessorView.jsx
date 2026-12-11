@@ -82,13 +82,14 @@ export default function ProfessorView({ teacherToken, justCreated, onLogout }) {
     };
   });
 
+  // 失分以負數顯示：越接近 0 越好，所以用絕對值由小到大排名（同分同名次）
   const ascendingScores = [...overviewRows]
-    .map((r) => r.groupPenalty)
+    .map((r) => Math.abs(r.groupPenalty))
     .sort((a, b) => a - b);
 
   const overviewWithRank = overviewRows.map((row) => ({
     ...row,
-    rank: ascendingScores.indexOf(row.groupPenalty) + 1,
+    rank: ascendingScores.indexOf(Math.abs(row.groupPenalty)) + 1,
   }));
 
   const playingGroups = overviewRows.filter((g) => g.status === 'playing');

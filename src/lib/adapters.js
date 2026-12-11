@@ -111,6 +111,9 @@ export function toLobbyModel(lobby, mySeat) {
   };
 }
 
+const sumOf = (records, role, fn) =>
+  (records ?? []).filter((x) => x.role === role).reduce((a, x) => a + fn(x), 0);
+
 /** GET /api/teacher/dashboard → ProfessorView 用的資料 */
 export function toProfessorModel(d) {
   const { holding, backlog: backlogCost } = d.class.costs;
@@ -143,6 +146,9 @@ export function toProfessorModel(d) {
       invPenalty: neg(r.view.beginInventory * holding),
       delayPenalty: neg(r.view.backlog * backlogCost),
       myPenalty: neg(r.view.totalCost),
+      // 到目前為止的累計（從每期紀錄加總）：存貨失分＋欠貨失分 = myPenalty
+      cumulativeInvPenalty: neg(sumOf(g.records, r.role, (x) => x.inventory * holding)),
+      cumulativeDelayPenalty: neg(sumOf(g.records, r.role, (x) => x.backlog * backlogCost)),
     })),
   }));
 

@@ -108,9 +108,13 @@ export default function AnalystPanel({ teacherToken, week, loadAnalysis, onAnaly
                         <td>{r.peakOrder}</td>
                         <td>{fmtBw(r.bullwhip)}</td>
                         <td>
-                          {r.beta == null ? '–' : (
+                          {r.beta == null ? '–' : r.betaLevel === 'unreliable' ? (
+                            <span className="beta-tag beta-unreliable" title={`β = ${r.beta}, R² = ${r.r2}`}>
+                              {t('beta_unreliable')}
+                            </span>
+                          ) : (
                             <span className={`beta-tag beta-${r.betaLevel}`}>
-                              {r.beta} {t(`beta_${r.betaLevel}`)}{r.r2 != null && r.r2 < 0.5 ? ` ${t('analystLowFit')}` : ''}
+                              {r.beta} {t(`beta_${r.betaLevel}`)}
                             </span>
                           )}
                         </td>

@@ -11,6 +11,9 @@ import { createInitialState, advanceRound, getPlayerView } from './engine.js';
 import { netInventory, supplyLine } from './policies.js';
 
 const MIN_WEEKS_FOR_FIT = 8;
+// 估計結果可信的條件：模型解釋得了大部分的下單變化、β 落在有意義的範圍
+const MIN_R2 = 0.3;
+const BETA_RANGE = [-0.2, 1.5];
 const MIN_WEEKS_FOR_BULLWHIP = 6;
 
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -94,16 +97,20 @@ export function fitSterman(views, orders) {
     gap.push(supplyLine(v) - v.incomingOrder * slots);
   }
   const fit = ols2(y, ni, gap);
-  if (!fit) return { alphaS: null, beta: null, r2: null, n: y.length };
+  if (!fit) return { alphaS: null, beta: null, r2: null, n: y.length, reliable: false };
   const alphaS = -fit.b[1];
   // αS 太小（幾乎不調整庫存）時 β 沒有意義
   const beta = alphaS > 0.03 ? fit.b[2] / fit.b[1] : null;
-  return { alphaS: round(alphaS), beta: round(beta), r2: round(fit.r2), n: y.length };
+  // 不可信的情況：R² 太低（學生不照固定規則下單）或 β 超出合理範圍（例如負值）。
+  // 原始數字仍保留在 CSV 給研究用，但畫面和 AI 報告不拿來下結論。
+  const reliable = beta != null && fit.r2 != null && fit.r2 >= MIN_R2 && beta >= BETA_RANGE[0] && beta <= BETA_RANGE[1];
+  return { alphaS: round(alphaS), beta: round(beta), r2: round(fit.r2), n: y.length, reliable };
 }
 
 /** β 的白話解讀，給報告和老師介面用 */
-export function betaLevel(beta) {
+export function betaLevel(beta, reliable = true) {
   if (beta == null) return null;
+  if (!reliable) return 'unreliable'; // 估不準，不解讀
   if (beta < 0.5) return 'ignores'; // 大幅忽略在途貨物（Sterman 實驗中最常見）
   if (beta < 0.85) return 'partial';
   return 'considers';
@@ -136,7 +143,7 @@ export function analyzeGroup({ config, records, humans = [], decisionMs = [] }) 
       avgInventory: rows.length ? round(mean(rows.map((r) => r.inventory)), 1) : 0,
       avgDecisionSec: ms.length ? round(mean(ms) / 1000, 1) : null,
       ...fit,
-      betaLevel: betaLevel(fit.beta),
+      betaLevel: betaLevel(fit.beta, fit.reliable),
     };
   });
 
@@ -157,7 +164,7 @@ export function analyzeGroup({ config, records, humans = [], decisionMs = [] }) 
 export function summarizeClass(groups) {
   const played = groups.filter((g) => g.analysis.weeks > 0);
   const humans = played.flatMap((g) => g.analysis.roles.filter((r) => r.human).map((r) => ({ ...r, groupNo: g.groupNo })));
-  const fitted = humans.filter((r) => r.beta != null);
+  const fitted = humans.filter((r) => r.beta != null && r.reliable);
   const avg = (xs) => (xs.length ? round(mean(xs), 1) : null);
   const byCoach = (on) => {
     const gs = played.filter((g) => g.coachEnabled === on);

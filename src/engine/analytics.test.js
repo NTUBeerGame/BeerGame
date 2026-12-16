@@ -50,7 +50,7 @@ test('期數不夠時不估參數，只回傳基本數字', () => {
 });
 
 test('β 解讀與全班彙總', () => {
-  assert.deepEqual([0.1, 0.6, 1].map(betaLevel), ['ignores', 'partial', 'considers']);
+  assert.deepEqual([0.1, 0.6, 1].map((b) => betaLevel(b)), ['ignores', 'partial', 'considers']);
   const g = (groupNo, style, coachEnabled) => {
     const { config, records } = play(style);
     return { groupNo, coachEnabled, analysis: analyzeGroup({ config, records, humans: ['retailer'] }), coach: { questions: 3, answers: 2, signals: { TOO_FAST: 3 } } };
@@ -63,4 +63,22 @@ test('β 解讀與全班彙總', () => {
   assert.equal(s.ignoresSupplyLine, 2); // 恐慌型、一般型
   assert.equal(s.coachOn.groups, 2);
   assert.deepEqual(s.coach, { questions: 9, answers: 6, signals: { TOO_FAST: 9 } });
+});
+
+test('β 估不準（R² 太低或超出範圍）時標成 unreliable，不算進全班統計', () => {
+  assert.equal(betaLevel(-2.7, false), 'unreliable');
+  // 亂下單的學生：訂單跟庫存、在途都無關
+  const config = makeConfig({ totalWeeks: 16 });
+  const noise = [3, 17, 1, 22, 9, 30, 2, 14, 25, 6, 19, 4, 28, 11, 7, 21];
+  let k = 0;
+  const { records } = simulate(config, (v, role) => (role === 'retailer' ? noise[k++] : agentOrder(v, 'rational')));
+  const a = analyzeGroup({ config, records, humans: ['retailer'] });
+  const me = a.roles[0];
+  assert.equal(me.reliable, false, `β ${me.beta} R² ${me.r2}`);
+  assert.equal(me.betaLevel, 'unreliable');
+  const s = summarizeClass([{ groupNo: 1, coachEnabled: true, analysis: a }]);
+  assert.equal(s.fittedPlayers, 0);
+  assert.equal(s.ignoresSupplyLine, 0);
+  // AI 隊友照規則下單，仍然估得準
+  assert.equal(a.roles[1].reliable, true);
 });

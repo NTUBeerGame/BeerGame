@@ -120,6 +120,7 @@ export function metricRows({ groups }) {
     alphaS: r.alphaS,
     beta: r.beta,
     r2: r.r2,
+    betaReliable: r.reliable,
     fitWeeks: r.n,
     avgDecisionSec: r.avgDecisionSec,
     coachQuestions: g.coachByRole?.[r.role]?.questions ?? 0,

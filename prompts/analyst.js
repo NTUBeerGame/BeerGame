@@ -3,7 +3,7 @@
 // 改 prompt 時請把版本號 +1，研究資料才分得出哪份報告是哪一版寫的。
 import { ROLE_LABELS } from '../src/engine/config.js';
 
-export const ANALYST_PROMPT_VERSION = 'analyst-v1';
+export const ANALYST_PROMPT_VERSION = 'analyst-v2'; // v2：估不準的 β 不交給模型解讀
 
 const ROLE_EN = { retailer: 'Retailer', wholesaler: 'Wholesaler', distributor: 'Distributor', factory: 'Factory' };
 const roleName = (role, lang) => (lang === 'en' ? ROLE_EN[role] : ROLE_LABELS[role]);
@@ -13,7 +13,7 @@ export const ANALYST_SYSTEM_PROMPT = `你是「啤酒遊戲」課堂的教學分
 你會拿到程式已經算好的數據（JSON）。指標的意思：
 - chainCost：整組（四個角色）累計失分，越低越好。
 - bullwhip：長鞭倍數 = 該角色訂單變異數 ÷ 顧客需求變異數。1 代表沒放大；越上游越大就是長鞭效應。null = 期數太少或需求沒變化，不能算。
-- alphaS、beta：Sterman（1989）錨定與調整模型的估計值。alphaS = 補庫存的積極程度；beta = 下單時有多考慮「已經在路上的貨」，1 = 完全考慮，0 = 完全忽略。Sterman 的實驗中真人平均 beta 約 0.34。betaLevel：ignores（< 0.5）、partial、considers（≥ 0.85）。r2 低於 0.5 代表這位玩家不太照固定規則下單，beta 僅供參考。null = 資料不足。
+- alphaS、beta：Sterman（1989）錨定與調整模型的估計值。alphaS = 補庫存的積極程度；beta = 下單時有多考慮「已經在路上的貨」，1 = 完全考慮，0 = 完全忽略。Sterman 的實驗中真人平均 beta 約 0.34。betaLevel：ignores（< 0.5）、partial、considers（≥ 0.85）。beta 為 null 代表資料不足或估計不可信（例如學生下單沒有固定規則），這時不要推論這位學生有沒有考慮在途貨物，可以改從失分、欠貨、最大訂單描述。
 - human：true 是真人學生，false 是 AI 隊友（AI 的數字不用評論學生表現，但可以拿來對照）。
 - avgDecisionSec：平均幾秒做一次決定。
 - coachOn / coachOff：有開、沒開 AI 教練的組別平均。coach：教練提問數、學生回答數、觸發的行為訊號次數。
@@ -53,10 +53,10 @@ export function buildAnalystPrompt({ className, totalWeeks, groups, summary, lan
         peakOrder: r.peakOrder,
         bullwhip: r.bullwhip,
         avgBacklog: r.avgBacklog,
-        alphaS: r.alphaS,
-        beta: r.beta,
-        betaLevel: r.betaLevel,
-        r2: r.r2,
+        // 估不準的參數不交給模型，避免它從錯誤的數字下結論
+        alphaS: r.reliable ? r.alphaS : null,
+        beta: r.reliable ? r.beta : null,
+        betaLevel: r.reliable ? r.betaLevel : null,
         avgDecisionSec: r.avgDecisionSec,
       })),
       coach: g.coach,

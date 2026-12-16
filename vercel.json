@@ -1,6 +1,7 @@
 {
   "regions": ["hnd1"],
   "functions": {
-    "api/coach.js": { "maxDuration": 60 }
+    "api/coach.js": { "maxDuration": 60 },
+    "api/teacher/action.js": { "maxDuration": 60 }
   }
 }

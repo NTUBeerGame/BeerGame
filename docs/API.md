@@ -68,6 +68,9 @@ AI 隊友用 Sterman（1989）錨定與調整模型決策：`訂貨 = 預期需�
 | `GET /api/teacher/dashboard?format=coach` | 下載 AI 教練提問、學生回答、回顧（含 `signal`、`promptVersion`、`model`） |
 | `POST /api/teacher/action` `{ action, gameId?, force? }` | `start`／`pause`／`resolve`／`nextWeek`／`end`／`deleteClass`；不給 gameId = 全班 |
 | `POST /api/teacher/action` `{ action: 'configure', agentStyle?, coachMode? }` | 改 AI 設定，只能在全班都還沒開始時 |
+| `POST /api/teacher/action` `{ action: 'analyze', lang? }` | AI 分析助理產生新報告 → `{ report: { content, model, lang, week, createdAt }, metrics }` |
+| `GET /api/teacher/dashboard?format=analysis` | 全班即時指標＋最近一次報告 → `{ metrics, report \| null }` |
+| `GET /api/teacher/dashboard?format=metrics` | 下載每位玩家的指標 CSV（長鞭倍數、αS、β、R²、平均決策秒數、教練提問／回答數） |
 
 `resolve` 回傳 `{ resolved: [組號], notReady: [{ groupNo, waitingFor: [角色] }] }`。
 
@@ -82,6 +85,15 @@ AI 隊友用 Sterman（1989）錨定與調整模型決策：`訂貨 = 預期需�
 3. **紅線（程式把關）**：`src/engine/redline.js` 擋掉給數字建議、「你應該」、「答案是」這類句子，且必須是問句。不合格重試一次，再不合格改用範本。
 4. **沒有 API key、逾時、額度用完**：自動改用範本提問，遊戲不受影響。資料庫 `model` 欄會記成 `template`。
 5. **回顧**：遊戲結束後引用學生自己寫過的回答，對照實際結果，最後一樣以問題收尾。
+
+## AI 分析助理（Analyst Agent）怎麼運作
+
+1. **計算（程式，不花錢）**：`src/engine/analytics.js` 用紀錄重播整局，還原每一期決策當下的畫面，算出：
+   - 長鞭倍數 = 該角色訂單變異數 ÷ 顧客需求變異數（至少 6 期、需求有變化才算）
+   - Sterman（1989）參數：`訂貨 − 預期需求 = c − αS × 淨存貨 − αS·β × 在途缺口`，最小平方法估 αS、β（至少 8 期；訂 0 的期數不納入）。用 AI 隊友驗證過能估回設定的參數。
+2. **解讀（Claude）**：把指標交給 Claude 寫成給老師的報告，prompt 在 `prompts/analyst.js`（`ANALYST_PROMPT_VERSION`）。規定只能用給它的數字、不能自己算；**不傳學生暱稱**，只用「第 N 組的零售商」。
+3. **沒有 API key 或格式不對兩次**：改用範本報告（只整理事實、不推論）。
+4. 每份報告連同當下的指標快照存在 `analyst_reports`，事後重看時數字和文字對得起來。
 
 ## 本機開發
 

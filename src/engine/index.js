@@ -11,3 +11,4 @@ export {
 export { policies, autoOrder, agentOrder, sterman, supplyLine, netInventory, AGENT_STYLES, simulate } from './policies.js';
 export { detectSignal, SIGNALS } from './signals.js';
 export { violatesRedLine } from './redline.js';
+export { replayViews, fitSterman, betaLevel, analyzeGroup, summarizeClass } from './analytics.js';

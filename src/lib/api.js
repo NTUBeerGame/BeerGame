@@ -43,6 +43,8 @@ export const api = {
   /** @param {{ name: string, groups: number, totalWeeks?: number, pacing?: 'teacher'|'auto', manualShipping?: boolean, agentStyle?: string, coachMode?: 'on'|'off'|'ab', secret?: string }} p */
   createClass: (p) => request('class/create', { method: 'POST', body: p }),
   getDashboard: (teacherToken) => request('teacher/dashboard', { token: teacherToken }),
+  /** AI 分析助理：全班指標＋最近一次報告 → { metrics, report } */
+  getAnalysis: (teacherToken) => request('teacher/dashboard?format=analysis', { token: teacherToken }),
   /**
    * @param {'start' | 'pause' | 'resolve' | 'nextWeek' | 'end' | 'deleteClass' | 'configure'} action
    * @param {{ gameId?: string, force?: boolean, confirm?: string, agentStyle?: string, coachMode?: string }} [opts]
@@ -52,7 +54,7 @@ export const api = {
 
   /**
    * 下載全班 CSV
-   * @param {'csv' | 'coach'} [format] csv = 每期紀錄；coach = AI 教練對話
+   * @param {'csv' | 'coach' | 'metrics'} [format] csv = 每期紀錄；coach = AI 教練對話；metrics = 每位玩家的分析指標
    */
   async downloadCsv(teacherToken, format = 'csv') {
     const res = await fetch(`/api/teacher/dashboard?format=${format}`, {
@@ -60,7 +62,7 @@ export const api = {
     });
     if (!res.ok) throw new ApiError(res.status, 'DOWNLOAD_FAILED');
     const url = URL.createObjectURL(await res.blob());
-    const a = Object.assign(document.createElement('a'), { href: url, download: format === 'coach' ? 'beer-game-coach.csv' : 'beer-game.csv' });
+    const a = Object.assign(document.createElement('a'), { href: url, download: { coach: 'beer-game-coach.csv', metrics: 'beer-game-metrics.csv' }[format] ?? 'beer-game.csv' });
     a.click();
     URL.revokeObjectURL(url);
   },

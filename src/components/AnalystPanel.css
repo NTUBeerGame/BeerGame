@@ -1,0 +1,56 @@
+/* AI 分析助理：外框沿用 ClassAdminPanel.css 的 admin-panel，表格沿用 ProfessorView.css 的 prof-table */
+.analyst-panel h4 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 0.95rem;
+  color: var(--text);
+}
+
+.analyst-note,
+.analyst-hint,
+.analyst-empty {
+  margin: 0.25rem 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.analyst-table { font-size: 0.88rem; }
+
+.analyst-bw { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.beta-tag {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+.beta-ignores { background: rgba(248, 113, 113, 0.15); color: #fca5a5; }
+.beta-partial { background: rgba(251, 191, 36, 0.15); color: #fcd34d; }
+.beta-considers { background: rgba(52, 211, 153, 0.15); color: #6ee7b7; }
+
+.analyst-go { background: #6366f1; color: #fff; border-color: #6366f1; }
+
+.analyst-report {
+  margin-top: 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid rgba(129, 140, 248, 0.4);
+  border-left: 4px solid #818cf8;
+  border-radius: 10px;
+  background: rgba(99, 102, 241, 0.07);
+  line-height: 1.7;
+}
+.analyst-report h5 {
+  margin: 1rem 0 0.35rem;
+  font-size: 1rem;
+  color: #a5b4fc;
+}
+.analyst-report h5:first-of-type { margin-top: 0.25rem; }
+.analyst-report p,
+.analyst-report ul { margin: 0.25rem 0; color: var(--text); }
+.analyst-report ul { padding-left: 1.25rem; }
+
+.analyst-meta {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-bottom: 0.5rem;
+}

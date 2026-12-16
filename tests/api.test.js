@@ -23,7 +23,7 @@ before(async () => {
   pg = new PGlite();
   // Supabase 內建的角色和 publication，本機要自己建
   await pg.exec('create role anon; create role authenticated; create role service_role; create publication supabase_realtime;');
-  for (const file of ['0001_init.sql', '0002_ai_agents.sql']) {
+  for (const file of ['0001_init.sql', '0002_ai_agents.sql', '0003_analyst.sql']) {
     const sql = readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8')
       .replace('create extension if not exists pgcrypto;', '');
     await pg.exec(sql);
@@ -464,5 +464,83 @@ test('教授主控台：累計存貨失分＋累計欠貨失分 = 累計總失�
     const delay = g.roleStatuses.reduce((a, r) => a + r.cumulativeDelayPenalty, 0);
     assert.equal(inv + delay, g.groupPenalty);
     for (const r of g.roleStatuses) assert.equal(r.cumulativeInvPenalty + r.cumulativeDelayPenalty, r.myPenalty);
+  }
+});
+
+// ───────────────────────── Analyst Agent ─────────────────────────
+
+/** 開兩組、第 1 組零售商是真人（中途暴增訂單），跑 weeks 期 */
+async function setupPlayedClass(weeks = 10) {
+  const cls = ok(await call(createClass, { method: 'POST', body: { name: '分析', groups: 2, totalWeeks: 12, coachMode: 'ab' } }));
+  const T = cls.teacherToken;
+  const lb = ok(await call(lobby, { query: { code: cls.joinCode } }));
+  const S = ok(await call(join, { method: 'POST', body: { gameId: lb.groups[0].gameId, role: 'retailer', nickname: 'B12345678' } }));
+  ok(await call(action, { method: 'POST', token: T, body: { action: 'start' } }));
+  for (let w = 1; w <= weeks; w++) {
+    const st = ok(await call(getState, { token: S.token }));
+    const q = w >= 5 ? 20 : 4; // 需求一變就狂訂
+    ok(await call(order, { method: 'POST', token: S.token, body: { week: w, order: q, ship: st.view.maxShip, decisionMs: 2000 } }));
+    ok(await call(action, { method: 'POST', token: T, body: { action: 'resolve', force: true } }));
+    if (w < weeks) ok(await call(action, { method: 'POST', token: T, body: { action: 'nextWeek' } }));
+  }
+  return { T };
+}
+
+test('Analyst：沒資料不能分析；有資料時用範本報告、指標與 CSV 正確', async () => {
+  const saved = process.env.ANTHROPIC_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
+  try {
+    const empty = ok(await call(createClass, { method: 'POST', body: { name: '空', groups: 1 } }));
+    fails(await call(action, { method: 'POST', token: empty.teacherToken, body: { action: 'analyze' } }), 409, 'NO_DATA');
+    assert.equal(ok(await call(dashboard, { token: empty.teacherToken, query: { format: 'analysis' } })).report, null);
+
+    const { T } = await setupPlayedClass(10);
+    const out = ok(await call(action, { method: 'POST', token: T, body: { action: 'analyze' } }));
+    assert.equal(out.report.model, 'template');
+    assert.match(out.report.content, /^## 全班重點/);
+    assert.match(out.report.content, /## 建議的課後討論問題/);
+
+    const { metrics, report } = ok(await call(dashboard, { token: T, query: { format: 'analysis' } }));
+    assert.equal(report.content, out.report.content);
+    assert.equal(report.week, 10);
+    assert.equal(metrics.summary.groups, 2);
+    assert.equal(metrics.summary.humanPlayers, 1);
+    const me = metrics.groups[0].analysis.roles[0];
+    assert.equal(me.human, true);
+    assert.equal(me.peakOrder, 20);
+    assert.ok(me.bullwhip > 1);
+    assert.equal(me.avgDecisionSec, 2);
+    assert.equal(metrics.groups[1].analysis.roles.some((r) => r.human), false);
+
+    const csv = await call(dashboard, { token: T, query: { format: 'metrics' } });
+    const [header, first] = csv.body.replace(/^﻿/, '').split('\n');
+    assert.match(header, /^group,coachEnabled,role,human,nickname,.*beta/);
+    assert.match(first, /^1,true,retailer,true,B12345678,/);
+  } finally {
+    if (saved !== undefined) process.env.ANTHROPIC_API_KEY = saved;
+  }
+});
+
+test('Analyst：Claude 寫報告時拿不到學生暱稱；格式不對就重試', async () => {
+  const saved = { key: process.env.ANTHROPIC_API_KEY, fetch: globalThis.fetch };
+  process.env.ANTHROPIC_API_KEY = 'test-key';
+  const bodies = [];
+  const replies = ['好的，這是報告：沒有段落標題。', '## 全班重點\n- 第 1 組零售商在第 5 期後大量訂貨。\n## 值得在課堂上討論的組別\n- 第 1 組。\n## 需要個別關心的學生\n- 第 1 組的零售商。\n## AI 教練的使用情況\n- 本場教練提問不多。\n## 建議的課後討論問題\n- 為什麼？'];
+  globalThis.fetch = async (_url, init) => {
+    bodies.push(init.body);
+    return { ok: true, json: async () => ({ content: [{ type: 'text', text: replies.shift() }] }) };
+  };
+  try {
+    const { T } = await setupPlayedClass(8);
+    const out = ok(await call(action, { method: 'POST', token: T, body: { action: 'analyze', lang: 'en' } }));
+    assert.equal(bodies.length, 2);
+    assert.equal(out.report.model, 'claude-sonnet-5-5');
+    assert.equal(out.report.lang, 'en');
+    assert.ok(!bodies.some((b) => b.includes('B12345678')), '暱稱不可送給模型');
+    assert.match(JSON.parse(bodies[0]).messages[0].content, /請用英文/);
+  } finally {
+    globalThis.fetch = saved.fetch;
+    if (saved.key === undefined) delete process.env.ANTHROPIC_API_KEY;
+    else process.env.ANTHROPIC_API_KEY = saved.key;
   }
 });

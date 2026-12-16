@@ -136,6 +136,10 @@ const { error: coachErr } = await sb.from('coach_messages').select('*', { count:
 if (coachErr) fail(`還沒有 AI 教練的資料表（${coachErr.message}）`, '到 Supabase SQL Editor 執行 supabase/migrations/0002_ai_agents.sql');
 else pass('AI 教練資料表 coach_messages 已建立');
 
+const { error: analystErr } = await sb.from('analyst_reports').select('*', { count: 'exact', head: true });
+if (analystErr) fail(`還沒有 AI 分析助理的資料表（${analystErr.message}）`, '到 Supabase SQL Editor 執行 supabase/migrations/0003_analyst.sql');
+else pass('AI 分析助理資料表 analyst_reports 已建立');
+
 const ak = env.ANTHROPIC_API_KEY;
 if (!ak) console.log('・沒有設定 ANTHROPIC_API_KEY：AI 教練會用內建範本提問（遊戲照常運作）');
 else if (!ak.startsWith('sk-ant-')) fail('ANTHROPIC_API_KEY 格式不像 Claude 的金鑰', '應該是 sk-ant- 開頭，從 Claude Console → API Keys 複製');

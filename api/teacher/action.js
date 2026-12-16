@@ -8,16 +8,18 @@
 //   'nextWeek' 開啟下一期 → 學生回到決策輸入頁
 //   'end'      提前結束遊戲（學生不能再送出，但資料都還在，可以下載 CSV）
 //   'deleteClass' 永久刪除整個班級的所有資料，body 要帶 confirm: 班級代碼（防止誤刪）
+//   'analyze'   AI 分析助理：重新計算全班指標，請 Claude 寫成報告並存起來。{ lang?: 'zh' | 'en' }
 //   'configure' 設定 AI：{ agentStyle?, coachMode? }。只能在全班都還沒開始時改，
 //              避免同一局前後用不同設定，造成研究資料不可比較
 import { route, readBody, bearerToken, HttpError, check, isUuid } from '../_lib/http.js';
 import { db } from '../_lib/supabase.js';
 import { getClassByTeacherToken, getGameState, tryAdvance } from '../_lib/game.js';
 import { makeConfig, coachEnabledFor } from '../../src/engine/index.js';
+import { createReport } from '../_lib/analyst.js';
 
 export default route(['POST'], async (req) => {
   const cls = await getClassByTeacherToken(bearerToken(req));
-  const { action, gameId, force = false, confirm, agentStyle, coachMode } = readBody(req);
+  const { action, gameId, force = false, confirm, agentStyle, coachMode, lang } = readBody(req);
   const sb = db();
   const now = () => new Date().toISOString();
 
@@ -83,6 +85,8 @@ export default route(['POST'], async (req) => {
       check(await sb.from('classes').delete().eq('id', cls.id));
       return { ok: true, deleted: true };
     }
+    case 'analyze':
+      return createReport(cls, lang);
     case 'configure': {
       if (gameId) throw new HttpError(400, 'BAD_REQUEST', 'AI 設定只能針對整個班級');
       if (targets.some((g) => g.status !== 'waiting')) {

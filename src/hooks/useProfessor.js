@@ -55,6 +55,8 @@ export function useProfessor(teacherToken) {
   );
 
   const model = useMemo(() => (raw ? toProfessorModel(raw) : null), [raw]);
+  // 要放進 useEffect 依賴的函式必須固定，不然每次畫面更新都會重抓
+  const loadAnalysis = useCallback(() => api.getAnalysis(teacherToken), [teacherToken]);
   return {
     model,
     raw,
@@ -67,11 +69,15 @@ export function useProfessor(teacherToken) {
     resolve: (opts) => run('resolve', opts),
     nextWeek: (opts) => run('nextWeek', opts),
     end: () => run('end'),
+    /** AI 分析助理：產生新報告 → { report, metrics } */
+    analyze: (lang) => run('analyze', { lang }),
+    /** 讀目前指標與最近一次報告 */
+    loadAnalysis,
     /** AI 設定：{ agentStyle?, coachMode? }，只能在開始前改 */
     configure: (opts) => run('configure', opts),
     // 刪除後教師代碼就失效了，所以不再重新讀取主控台
     deleteClass: (joinCode) => api.teacherAction(teacherToken, 'deleteClass', { confirm: joinCode }),
-    /** @param {'csv' | 'coach'} [format] */
+    /** @param {'csv' | 'coach' | 'metrics'} [format] */
     downloadCsv: (format) => api.downloadCsv(teacherToken, format),
   };
 }

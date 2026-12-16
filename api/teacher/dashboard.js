@@ -1,15 +1,32 @@
 // GET /api/teacher/dashboard            （Authorization: Bearer <教師代碼>）
 // GET /api/teacher/dashboard?format=csv    下載全班所有期的紀錄（含決策耗時）
 // GET /api/teacher/dashboard?format=coach  下載 AI 教練的提問、學生回答、回顧（研究分析、rubric 評分用）
+// GET /api/teacher/dashboard?format=analysis  AI 分析助理：全班即時指標＋最近一次的報告
+// GET /api/teacher/dashboard?format=metrics   下載每位玩家的指標（長鞭倍數、Sterman α/β…）
 // 老師看得到每一組、每個角色的完整數據，包含本期還沒結算的決策。
 import { route, bearerToken, check } from '../_lib/http.js';
 import { db } from '../_lib/supabase.js';
 import { getClassByTeacherToken, toRecord } from '../_lib/game.js';
 import { ROLES, chainCost, getPlayerView } from '../../src/engine/index.js';
+import { analyzeClass, latestReport, metricRows } from '../_lib/analyst.js';
 
 export default route(['GET'], async (req, res) => {
   const cls = await getClassByTeacherToken(bearerToken(req));
   const sb = db();
+
+  // 分析助理用的兩種格式另外算，不必載入整個後台
+  if (req.query?.format === 'analysis') {
+    const [metrics, report] = await Promise.all([analyzeClass(cls), latestReport(cls)]);
+    return { metrics, report };
+  }
+  if (req.query?.format === 'metrics') {
+    const rows = metricRows(await analyzeClass(cls));
+    const cols = rows.length ? Object.keys(rows[0]) : ['group'];
+    const lines = [cols, ...rows.map((r) => cols.map((c) => r[c]))].map((row) => row.map(csvCell).join(','));
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="beer-game-metrics-${cls.join_code}.csv"`);
+    return res.status(200).send('\uFEFF' + lines.join('\n'));
+  }
 
   const games = check(
     await sb.from('games')

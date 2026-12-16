@@ -47,7 +47,6 @@ export default function AnalystPanel({ teacherToken, week, loadAnalysis, onAnaly
   return (
     <section className="admin-panel analyst-panel">
       <h3>{t('analystTitle')}</h3>
-      <p className="analyst-note">{t('analystNote')}</p>
       {error && <div className="error-banner">{error}</div>}
 
       {!groups.length ? (
@@ -79,7 +78,6 @@ export default function AnalystPanel({ teacherToken, week, loadAnalysis, onAnaly
               </tbody>
             </table>
           </div>
-          <p className="analyst-hint">{t('analystBullwhipHint')}</p>
 
           {students.length > 0 && (
             <>
@@ -133,7 +131,6 @@ export default function AnalystPanel({ teacherToken, week, loadAnalysis, onAnaly
       <div className="admin-row">
         <div>
           <strong>{t('analystReportTitle')}</strong>
-          <p>{t('analystReportNote')}</p>
         </div>
         <div className="admin-actions">
           <button className="admin-btn" onClick={onDownloadMetrics} disabled={!groups.length}>{t('analystDownload')}</button>

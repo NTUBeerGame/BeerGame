@@ -39,7 +39,6 @@ export default function AiSettingsPanel({ model, busy, onSave, onDownloadCoach }
       <div className="admin-row">
         <div>
           <label htmlFor="agent-style"><strong>{t('aiStyleLabel')}</strong></label>
-          <p>{t('aiStyleNote')}</p>
           <select id="agent-style" value={shownStyle} disabled={locked || busy}
             onChange={(e) => { setAgentStyle(e.target.value); setSaved(false); }}>
             {STYLE_IDS.map((id) => <option key={id} value={id}>{t(`aiStyle_${id}`)}</option>)}

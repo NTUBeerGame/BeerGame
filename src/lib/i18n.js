@@ -76,7 +76,7 @@ export const TRANSLATIONS = {
     submittedSummary: (manual, ship, order) =>
       `已送出決策（${manual ? `出貨 ${ship} 箱、` : ''}訂貨 ${order} 箱），等待老師結算…`,
     errOrderRange: (max) => `訂貨量必須是 0–${max} 的整數`,
-    errShipRange: (max) => `出貨量必須是 0–${max} 箱（不能超過現有存貨，也不能超過下游需求）`,
+    errShipRange: (max) => `出貨量必須是 0–${max} 箱（不能超過現有存貨與下游需求）`,
     waitTeacherReview: '請等待老師檢視全班進度並開啟下一期...',
     penaltyOverviewTitle: '失分情況：',
     myRoundPenalty: (n) => `自己本期失分：${n} 分`,
@@ -174,7 +174,7 @@ export const TRANSLATIONS = {
 
     // AI 教練（學生結果頁）
     coachTitle: 'AI 教練想問你',
-    coachHint: '沒有標準答案，寫下你當時怎麼想的就好（選填，遊戲結束後教練會回顧）',
+    coachHint: '沒有標準答案，寫下你當時怎麼想的就好（選填）',
     coachPlaceholder: '我當時覺得……',
     coachSubmit: '送出想法',
     coachSubmitted: '已送出',
@@ -210,13 +210,11 @@ export const TRANSLATIONS = {
 
     // AI 分析助理（教師主控台）
     analystTitle: 'AI 分析助理',
-    analystNote: '依全班紀錄計算長鞭效應、學生有沒有把在途貨物算進去，並由 AI 整理成課後討論重點。學生暱稱不會傳給 AI。',
     analystNoData: '至少要有一組完成一期，才能開始分析。',
     analystGroupsTitle: '各組概況',
     analystWeeks: '完成期數',
     analystChainCost: '整組失分',
     analystBullwhip: '長鞭倍數（零售 → 批發 → 分銷 → 工廠）',
-    analystBullwhipHint: '長鞭倍數 = 訂單波動 ÷ 顧客需求波動。1 代表沒有放大，越往上游越大就是長鞭效應；「–」代表期數太少或需求還沒變化。',
     analystOn: '開啟',
     analystOff: '關閉',
     analystStudentsTitle: '學生決策分析',
@@ -228,9 +226,8 @@ export const TRANSLATIONS = {
     beta_partial: '部分考慮',
     beta_considers: '有考慮',
     beta_unreliable: '無法估計',
-    analystBetaHint: 'β：下單時有多考慮「已經在路上的貨」，1 = 完全考慮、0 = 完全忽略（Sterman 1989 實驗中真人平均約 0.34）。至少 8 期才會估計；「無法估計」代表這位學生下單沒有固定規則，模型套不上（滑鼠移上去可看原始數字，CSV 也有）。',
+    analystBetaHint: '註:β為下單時考慮已在路上的貨的程度，1 = 完全考慮、0 = 完全忽略（Sterman 1989 實驗中真人平均約 0.34，至少 8 期才會估計；「無法估計」代表這位學生下單沒有固定規則，模型套不上)。',
     analystReportTitle: 'AI 分析報告',
-    analystReportNote: '整理全班重點、值得討論的組別、需要關心的學生，以及課後討論問題。',
     analystGenerate: '產生 AI 分析報告',
     analystRegenerate: '重新產生報告',
     analystLoading: 'AI 正在分析全班數據…',

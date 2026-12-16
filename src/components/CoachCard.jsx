@@ -99,7 +99,6 @@ function Debrief({ token }) {
   return (
     <section className="coach-card coach-debrief" aria-label={t('coachDebriefTitle')}>
       <div className="coach-head">
-        <span className="coach-icon" aria-hidden="true">🧭</span>
         <span className="coach-title">{t('coachDebriefTitle')}</span>
       </div>
       {text && <p className="coach-question">{text}</p>}

@@ -33,7 +33,7 @@ export default function AiSettingsPanel({ model, busy, onSave, onDownloadCoach }
 
   return (
     <section className="admin-panel ai-settings">
-      <h3>🤖 {t('aiSettingsTitle')}</h3>
+      <h3>{t('aiSettingsTitle')}</h3>
       {error && <div className="error-banner">{error}</div>}
 
       <div className="admin-row">

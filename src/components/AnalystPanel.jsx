@@ -46,7 +46,7 @@ export default function AnalystPanel({ teacherToken, week, loadAnalysis, onAnaly
 
   return (
     <section className="admin-panel analyst-panel">
-      <h3>📊 {t('analystTitle')}</h3>
+      <h3>{t('analystTitle')}</h3>
       <p className="analyst-note">{t('analystNote')}</p>
       {error && <div className="error-banner">{error}</div>}
 

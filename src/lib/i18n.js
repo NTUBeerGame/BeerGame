@@ -414,7 +414,7 @@ export const TRANSLATIONS = {
 
     // AI Coach (student results)
     coachTitle: 'Your AI Coach asks',
-    coachHint: "There's no right answer — just write what you were thinking (optional; the coach will look back at it after the game)",
+    coachHint: "There's no right answer — just write what you were thinking (optional)",
     coachPlaceholder: 'I thought…',
     coachSubmit: 'Send',
     coachSubmitted: 'Sent',
@@ -450,13 +450,11 @@ export const TRANSLATIONS = {
 
     // AI Analyst (instructor console)
     analystTitle: 'AI Analyst',
-    analystNote: 'Measures the bullwhip effect and whether students account for goods already on the way, then has AI turn it into debrief notes. Student nicknames are never sent to the AI.',
     analystNoData: 'At least one group needs to finish a period before analysis.',
     analystGroupsTitle: 'Groups',
     analystWeeks: 'Periods',
     analystChainCost: 'Team Cost',
     analystBullwhip: 'Bullwhip (Retailer → Wholesaler → Distributor → Factory)',
-    analystBullwhipHint: 'Bullwhip = order variability ÷ customer demand variability. 1 means no amplification; growing values upstream are the bullwhip effect. "–" means too few periods or demand has not changed yet.',
     analystOn: 'On',
     analystOff: 'Off',
     analystStudentsTitle: 'Student Decisions',
@@ -468,9 +466,8 @@ export const TRANSLATIONS = {
     beta_partial: 'partial',
     beta_considers: 'considers',
     beta_unreliable: 'not estimable',
-    analystBetaHint: 'β: how much a student counts goods already on the way when ordering — 1 = fully, 0 = not at all (human average ≈ 0.34 in Sterman, 1989). Estimated after 8 periods; "not estimable" means the student’s orders don’t follow a consistent rule (hover for raw values; also in the CSV).',
+    analystBetaHint: 'Note: β measures how much a student accounts for goods already on the way when ordering — 1 = fully, 0 = not at all (human average ≈ 0.34 in Sterman, 1989; estimated after at least 8 periods; "not estimable" means the student’s orders do not follow a consistent rule and the model cannot fit).',
     analystReportTitle: 'AI Analysis Report',
-    analystReportNote: 'Class highlights, groups worth discussing, students to check in with, and debrief questions.',
     analystGenerate: 'Generate AI Report',
     analystRegenerate: 'Regenerate Report',
     analystLoading: 'Analyzing class data…',

@@ -64,11 +64,13 @@ export async function createReport(cls, language) {
       const out = await complete({
         system: ANALYST_SYSTEM_PROMPT,
         user: buildAnalystPrompt({ className: cls.name, totalWeeks: cls.config.totalWeeks, groups: forModel, summary, lang }),
-        maxTokens: 1500,
+        maxTokens: 3000,
         timeoutMs: 40000,
       });
       const text = out.text.replace(/^```(?:markdown)?\s*|\s*```$/g, '').trim();
-      if (isValidReport(text)) {
+      if (out.truncated) {
+        console.warn(`[analyst] 第 ${attempt + 1} 次報告被字數上限截斷`);
+      } else if (isValidReport(text)) {
         content = text;
         model = out.model;
       } else {

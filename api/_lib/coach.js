@@ -4,7 +4,7 @@
 import { db } from './supabase.js';
 import { HttpError, check } from './http.js';
 import { getGameState, toRecord } from './game.js';
-import { complete, pickField, LlmUnavailable } from './llm.js';
+import { complete, pickField, looksLikeJson, LlmUnavailable } from './llm.js';
 import { detectSignal, getPlayerView, chainCost } from '../../src/engine/index.js';
 import { isValidQuestion, violatesRedLine } from '../../src/engine/redline.js';
 import {
@@ -16,12 +16,16 @@ const MAX_ATTEMPTS = 2;
 const langOf = (v) => (v === 'en' ? 'en' : 'zh');
 
 /** 呼叫模型、檢查紅線，不合格重試；模型不能用或一直不合格就用範本 */
-async function generate({ system, user, field, isValid, fallback, maxTokens }) {
+async function generate({ system, user, field, isValid, fallback, maxTokens, timeoutMs }) {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     try {
-      const { text, model } = await complete({ system, user, maxTokens });
+      const { text, model, truncated } = await complete({ system, user, maxTokens, timeoutMs });
+      if (truncated) {
+        console.warn(`[coach] 第 ${attempt + 1} 次生成被字數上限截斷：${text.slice(0, 80)}`);
+        continue;
+      }
       const content = pickField(text, field);
-      if (isValid(content)) return { content, model };
+      if (content && !looksLikeJson(content) && isValid(content)) return { content, model };
       console.warn(`[coach] 第 ${attempt + 1} 次生成未通過紅線／格式檢查：${content.slice(0, 80)}`);
     } catch (err) {
       if (!(err instanceof LlmUnavailable)) throw err;
@@ -95,7 +99,7 @@ export async function questionFor(seat, language) {
       field: 'question',
       isValid: (t) => isValidQuestion(t, lang),
       fallback: () => templateQuestion(signal, lang),
-      maxTokens: 300,
+      maxTokens: 600,
     });
     question = await insertOnce({
       game_id: seat.game_id, role: seat.role, week, kind: 'question',
@@ -139,7 +143,12 @@ export async function debriefFor(seat, language) {
 
   const messages = await getMessages(seat);
   const existing = messages.find((m) => m.kind === 'debrief');
-  if (existing) return { enabled: true, debrief: existing.content };
+  if (existing && !looksLikeJson(existing.content)) return { enabled: true, debrief: existing.content };
+  // 舊版程式可能存過被截斷的回顧（例如 {"debrief": "…寫到一半），刪掉重新產生
+  if (existing) {
+    check(await db().from('coach_messages').delete()
+      .eq('game_id', seat.game_id).eq('role', seat.role).eq('week', 0).eq('kind', 'debrief'));
+  }
 
   const conversation = messages.filter((m) => m.kind === 'question').map((q) => ({
     week: q.week,
@@ -157,7 +166,8 @@ export async function debriefFor(seat, language) {
     field: 'debrief',
     isValid: (t) => t.length >= 40 && t.length <= (lang === 'en' ? 1600 : 600) && !violatesRedLine(t),
     fallback: () => templateDebrief({ conversation, totals, lang }),
-    maxTokens: 700,
+    maxTokens: 1500,
+    timeoutMs: 25000, // 回顧比較長，多給一點時間（兩次嘗試仍在 Vercel 的 60 秒內）
   });
   const saved = await insertOnce({
     game_id: seat.game_id, role: seat.role, week: 0, kind: 'debrief',

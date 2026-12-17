@@ -49,7 +49,8 @@ export async function complete({ system, user, maxTokens = 400, timeoutMs = 1500
     }
     const data = await res.json();
     const text = (data.content ?? []).filter((b) => b.type === 'text').map((b) => b.text).join('').trim();
-    return { text, model };
+    // stop_reason = 'max_tokens' 代表寫到一半被字數上限切斷，內容不完整，呼叫端要當作失敗
+    return { text, model, truncated: data.stop_reason === 'max_tokens' };
   } catch (err) {
     if (err instanceof LlmUnavailable) throw err;
     throw new LlmUnavailable(err.name === 'AbortError' ? 'Claude API 逾時' : err.message);
@@ -58,16 +59,27 @@ export async function complete({ system, user, maxTokens = 400, timeoutMs = 1500
   }
 }
 
-/** 從模型輸出取出 JSON 的某個欄位；模型沒照格式時，退而求其次用整段文字 */
+/**
+ * 從模型輸出取出 JSON 的某個欄位。
+ * 模型完全沒用 JSON 時，退而求其次用整段文字；
+ * 但如果看得出是 JSON 卻解析失敗（例如被截斷），回傳空字串，讓呼叫端當作不合格重試。
+ */
 export function pickField(text, field) {
-  const match = text.match(/\{[\s\S]*\}/);
+  const body = text.replace(/^```(?:json)?\s*|\s*```$/g, '').trim();
+  const match = body.match(/\{[\s\S]*\}/);
   if (match) {
     try {
       const v = JSON.parse(match[0])[field];
       if (typeof v === 'string') return v.trim();
     } catch {
-      /* 不是合法 JSON，往下用整段文字 */
+      /* 不是合法 JSON，往下判斷 */
     }
   }
-  return text.replace(/^["「]|["」]$/g, '').trim();
+  if (looksLikeJson(body)) return '';
+  return body.replace(/^["「]|["」]$/g, '').trim();
+}
+
+/** 看起來是 JSON（或 JSON 的殘骸），不能直接拿給學生看 */
+export function looksLikeJson(text) {
+  return /^\s*[{[]/.test(text) || /"\w+"\s*:/.test(text);
 }

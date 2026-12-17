@@ -544,3 +544,37 @@ test('Analyst：Claude 寫報告時拿不到學生暱稱；格式不對就重試
     else process.env.ANTHROPIC_API_KEY = saved.key;
   }
 });
+
+test('Coach：回顧被字數上限截斷就重試；舊的截斷回顧會自動重新產生', async () => {
+  const saved = { key: process.env.ANTHROPIC_API_KEY, fetch: globalThis.fetch };
+  process.env.ANTHROPIC_API_KEY = 'test-key';
+  let replies = [];
+  globalThis.fetch = async () => {
+    const [text, stop_reason = 'end_turn'] = replies.shift();
+    return { ok: true, json: async () => ({ content: [{ type: 'text', text }], stop_reason }) };
+  };
+  const good = '第 3 期你預測第 7 期手上會有 9 箱，實際期末是 2 箱、沒有欠貨。你覺得中間是哪一個變化讓結果和預期不一樣？';
+  try {
+    const { T, A } = await setupCoachGame({ coachMode: 'on' });
+    replies = [['{"question":"你只花了 1 秒就決定訂 4 箱，當時你看了哪些數字？"}']];
+    await playWeek(T, A, 1, 1000);
+    ok(await askCoach(A, { action: 'question' }));
+    ok(await call(action, { method: 'POST', token: T, body: { action: 'end' } }));
+
+    // 第一次被截斷（JSON 沒收尾），第二次正常
+    replies = [['{"debrief": "第 3 期你預測第 7 期手上會有「9」箱，實際期末是 2 箱、沒有欠貨，差了 7 箱。中間的變化是', 'max_tokens'], [JSON.stringify({ debrief: good })]];
+    assert.equal(ok(await askCoach(A, { action: 'debrief' })).debrief, good);
+
+    // 就算沒標 max_tokens，殘缺的 JSON 也不會被當成回顧
+    const mine = (await pg.query(`select game_id from coach_messages where kind = 'debrief' and content = $1`, [good])).rows[0].game_id;
+    await pg.query(`update coach_messages set content = '{"debrief": "寫到一半' where kind = 'debrief' and game_id = $1`, [mine]);
+    replies = [['{"debrief": "又沒收尾'], [JSON.stringify({ debrief: good })]];
+    assert.equal(ok(await askCoach(A, { action: 'debrief' })).debrief, good);
+    const { rows } = await pg.query(`select count(*)::int as n from coach_messages where kind = 'debrief' and game_id = $1`, [mine]);
+    assert.equal(rows[0].n, 1);
+  } finally {
+    globalThis.fetch = saved.fetch;
+    if (saved.key === undefined) delete process.env.ANTHROPIC_API_KEY;
+    else process.env.ANTHROPIC_API_KEY = saved.key;
+  }
+});
